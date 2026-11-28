@@ -1,3 +1,5 @@
+using Test.Connection;
+
 namespace Test
 {
     public partial class Form1 : Form
@@ -14,7 +16,8 @@ namespace Test
 
         private void button2_Click(object sender, EventArgs e)
         {
-
+            Client clientLobbyWindow = new Client();
+            clientLobbyWindow.ShowDialog();
         }
 
         private void label1_Click(object sender, EventArgs e)
@@ -26,6 +29,12 @@ namespace Test
         {
             Teambuilder teamWindow = new Teambuilder();
             teamWindow.ShowDialog();
+        }
+
+        private void Hostbtn_Click(object sender, EventArgs e)
+        {
+            Host hostingWindow = new Host();
+            hostingWindow.ShowDialog();
         }
     }
 }

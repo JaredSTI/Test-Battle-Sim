@@ -9,10 +9,13 @@ namespace Test
     public class PlyerClient
     {
         public int first { get; set; } // 0 or 1, first or second in the turn
+        public Point switchInPosition { get; set; }
+        public Point spritePosition { get; set; }
         public Pkmon currentMon { get; set; }
         Plyer player;
         public int PlayerId { get; set; } // 1 or 2
-        
+        public int LobbyId { get; set; }
+
         public ActionType Type { get; set; } // Move, Switch, Forfeit
 
         public Move currentMove { get; set; }
@@ -31,6 +34,8 @@ namespace Test
         public int? FixedRoll;             // 85..100 for deterministic tests
         public bool currentMonFainted = false; // currentMon has fainted
         public bool teamFainted = false;
+        public enum selectedActionType { Move, Switch, Forfeit } // "Move", "Switch", "Forfeit"
+        public string selectedMove { get; set; } // 
         public PlyerClient()
         {
 

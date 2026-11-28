@@ -40,25 +40,124 @@ namespace Test
             //entryHazards();
             //abilityCheck();
             //turnFirst();
-            //beforeMove();
-            //tryMove(); If pokemon can even do it or other conditions;
-            //prepareMove(); for multi-turn moves, charging, etc.
-            //tryMove(); accuracy/Protect/immunities
-            //CalculateDamage(); damage calculation
-            //AfterMove(); status effects, recoil, etc.
-            //AfterMoveSecondary(); secondary effects, abilities, etc.
+            //beforeMove(turnfirst(), turnLast());
+            //tryMove(turnfirst(), turnLast()); If pokemon can even do it or other conditions;
+            //prepareMove(turnfirst(), turnLast()); for multi-turn moves, charging, etc.
+            //tryMove(turnfirst(), turnLast()); accuracy/Protect/immunities
+            //CalculateDamage(turnfirst(), turnLast()); damage calculation
+            //AfterMove(turnfirst(), turnLast()); status effects, recoil, etc.
+            //AfterMoveSecondary(turnfirst(), turnLast()); secondary effects, abilities, etc.
+            //beforeMove(turnLast(), turnFirst());
+            //tryMove(turnLast(), turnFirst()); If pokemon can even do it or other conditions;
+            //prepareMove(turnLast(), turnFirst()); for multi-turn moves, charging, etc.
+            //tryMove(turnLast(), turnFirst()); accuracy/Protect/immunities
+            //CalculateDamage(turnLast(), turnFirst()); damage calculation
+            //AfterMove(turnLast(), turnFirst()); status effects, recoil, etc.
+            //AfterMoveSecondary(turnLast(), turnFirst()); secondary effects, abilities, etc.
 
-            Random rng = new Random();
+            /*Random rng = new Random();
             var context = new DamageContext
             {
-                /*IsCritical = rng.Next(16) == 0, // Gen 3-5 standard 1/16 crit rate
+                IsCritical = rng.Next(16) == 0, // Gen 3-5 standard 1/16 crit rate
                 ReflectUp = defender.ReflectTurns > 0,
                 LightScreenUp = defender.LightScreenTurns > 0,
                 Weather = Field.Weather,
                 FlashFireActive = attacker.currentMon.FlashFireActive,
                 ChargeActive = attacker.currentMon.ChargeActive,
-                Rng = rng*/
-            };//temporary
+                Rng = rng
+            };*/
+
+            /*
+        public static void ExecuteTurn(List<PlyrClient> clients, Field currentField)
+        {
+            //var clients = new List<PlyerClient> { side1, side2 };
+            var switchActions = clients
+            .Where(c => c.selectedActionType == selectedActionType.Switch)
+            .OrderByDescending(c => c.currentMon.Speed) // Faster switches resolve first
+            .ToList();
+
+            // 1. Pre-Turn Phase: Handle all switches first
+            var switchActions = clients
+                .Where(c => IsSwitchAction(c))
+                .OrderByDescending(c => c.currentMon.Speed) // Faster switches resolve first
+                .ToList();
+
+            foreach (var client in switchActions)
+            {
+                switchIn(client);
+                EntryHazards(client);
+                AbilityCheck(side1, side2); // e.g., Intimidate, Drizzle
+            }
+
+            // 2. Turn Order Calculation: Sort remaining active attackers
+            // Re-evaluate speed dynamically in case Paralysis, etc. changed it
+            var turnOrder = clients
+                .Where(c => IsMoveAction(c) && c.currentMove != null && !c.currentMon.IsFainted)
+                .OrderByDescending(c => c.currentMove.Priority)
+                .ThenByDescending(c => GetEffectiveSpeed(c))
+                .ThenBy(_ => Random.Shared.Next()) // Speed tie breaker
+                .ToList();
+
+            // 3. Execution Phase: one loop over the attackers
+            foreach (var attackerClient in turnOrder)
+            {
+                var attacker = attackerClient.currentMon;
+
+                // Skip if fainted earlier in this same turn
+                if (attacker.IsFainted) continue;
+
+                // Resolve targets (single target, spread moves, redirection like Follow Me)
+                var targets = ResolveTargets(attackerClient, clients);
+
+                ExecuteMovePipeline(attacker, targets, attackerClient.currentMove);
+            }
+
+            // 4. End-of-Turn Phase (Weather, Leftovers, Burn/Poison damage)
+            ResolveEndOfTurnEffects(side1, side2, currentField);
+        }
+
+        // ---- Placeholders used by ExecuteTurn ----
+
+        private static bool IsSwitchAction(PlyerClient client)
+        {
+            return false; // TODO: check client.Type once ActionType has values
+        }
+
+        private static bool IsMoveAction(PlyerClient client)
+        {
+            return true; // TODO: check client.Type once ActionType has values
+        }
+
+        private static void EntryHazards(PlyerClient client)
+        {
+            // TODO: Spikes damage on switch-in
+        }
+
+        private static int GetEffectiveSpeed(PlyerClient client)
+        {
+            return client.currentMon.Speed; // TODO: speed stages, paralysis, abilities
+        }
+
+        private static List<Pkmon> ResolveTargets(PlyerClient attackerClient, List<PlyerClient> clients)
+        {
+            // TODO: handle move targeting; for now, every other active Pokemon
+            return clients
+                .Where(c => c != attackerClient && !c.currentMon.IsFainted)
+                .Select(c => c.currentMon)
+                .ToList();
+        }
+
+        private static void ExecuteMovePipeline(Pkmon attacker, List<Pkmon> targets, Move move)
+        {
+            // TODO: beforeMove, tryMove, prepareMove, CalculateDamage,
+            //       AfterMove, AfterMoveSecondary
+        }
+        
+        private static void ResolveEndOfTurnEffects(PlyerClient side1, PlyerClient side2, Field currentField)
+        {
+            Weather(side1, side2, currentField);
+            // TODO: Leftovers, burn/poison damage
+        }*/
         }
         public static void PreSwitch(PlyerClient side1, PlyerClient side2, Field currentField)
         {
@@ -81,9 +180,9 @@ namespace Test
         {
             //check for abilities that affect the battle
         }
-        public static void switchIn()
+        public static void switchIn(PlyerClient client)
         {
-            
+            //client.switchInPosition = new Point(100, 100); // TODO: Set actual position
         }
         public static void switchOut(Field currentField)
         {
@@ -139,6 +238,10 @@ namespace Test
             return null;
         }
         //move initiator
+        public static PlyerClient turnSecond(PlyerClient sidelast)
+        {
+            return sidelast;
+        }
         private static void side1MoveFirst(PlyerClient side1, PlyerClient side2, DamageContext context)
         {
             CalculateDamage(side1.currentMon, side2.currentMon, side1.currentMove, context);

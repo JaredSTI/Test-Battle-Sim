@@ -75,6 +75,7 @@
             Hostbtn.TabIndex = 3;
             Hostbtn.Text = "Host";
             Hostbtn.UseVisualStyleBackColor = false;
+            Hostbtn.Click += Hostbtn_Click;
             // 
             // Teambuilderbtn
             // 
