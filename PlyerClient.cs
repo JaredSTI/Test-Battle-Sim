@@ -28,6 +28,8 @@ namespace Test
         public bool IsParalyzed;    // Half Speed Forced
         public Random Rng = Random.Shared; // pass a seeded RNG for tests
         public int? FixedRoll;             // 85..100 for deterministic tests
+        public bool currentMonFainted = false; // currentMon has fainted
+        public bool teamFainted = false;
         public PlyerClient()
         {
 

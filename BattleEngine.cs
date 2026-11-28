@@ -34,10 +34,14 @@ namespace Test
         {
            
         }
+        public static void BattleLoop(Field currentField, PlyerClient side1, PlyerClient side2)
+        {
+            //turnFirst();            
+        }
         public static void Weather(PlyerClient side1, PlyerClient side2, Field currentField)
         {
             bool weatherActive = currentField.isWeather;
-
+            
             if (weatherActive)
             {
                 currentField.WeatherDamage(currentField.isWeather, currentField.Weather);
@@ -110,6 +114,7 @@ namespace Test
                 }
             }
         }
+        //move initiator
         private static void side1MoveFirst(PlyerClient side1, PlyerClient side2, DamageContext context)
         {
             CalculateDamage(side1.currentMon, side2.currentMon, side1.currentMove, context);

@@ -12,6 +12,8 @@ namespace Test.Pkms
         public string Type1 { get; set; }
         public string Type2 { get; set; }
         public string Ability { get; set; }
+        public string Ability2 { get; set; }
+        public string Ability3 { get; set; }
         public int MaxHP { get; set; }
         public int CurrentHP { get; set; }
         public int Atk { get; set; }
@@ -32,6 +34,7 @@ namespace Test.Pkms
 
         public Pkmon(string name, int hp, int atk, int def, int spd, List<Move> moves)
         {
+            //run 6 times till team formed
             Name = name;
             MaxHP = hp;
             CurrentHP = hp;

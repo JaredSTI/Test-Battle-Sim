@@ -1,3 +1,5 @@
+using Test.Pkms;
+
 namespace Test
 {
     internal static class Program
@@ -12,6 +14,8 @@ namespace Test
             // see https://aka.ms/applicationconfiguration.
             ApplicationConfiguration.Initialize();
             Application.Run(new Form1());
+            PkDatabase database = new PkDatabase();
+            database.createDatabase();
         }
     }
 }
