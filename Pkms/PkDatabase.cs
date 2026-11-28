@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using System.Text;
 using Microsoft.Data.Sqlite;
-namespace Test
+namespace Test.Pkms
 {
     public class PkDatabase
     {
@@ -13,11 +13,12 @@ CREATE TABLE Pokemon (
     Name TEXT NOT NULL,
     Type1 TEXT NOT NULL,
     Type2 TEXT,
-    HP INTEGER,
-    Attack INTEGER,
-    Defense INTEGER,
-    SpAttack INTEGER,
-    SpDefense INTEGER,
+    Ability TEXT NOT NULL,
+    MaxHP INTEGER,
+    Atk INTEGER,
+    Def INTEGER,
+    SpAINTEGER,
+    SpD INTEGER,
     Speed INTEGER
 );
 

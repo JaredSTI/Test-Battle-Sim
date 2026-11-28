@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using System.Data.SqlTypes;
 
-namespace BasicShowdownSim
+namespace Test.Pkms
 {
 
     public class Pkmon

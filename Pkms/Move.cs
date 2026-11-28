@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 
-namespace BasicShowdownSim
+namespace Test.Pkms
 {
     public class Move
     {
