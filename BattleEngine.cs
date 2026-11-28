@@ -36,7 +36,33 @@ namespace Test
         }
         public static void BattleLoop(Field currentField, PlyerClient side1, PlyerClient side2)
         {
-            //turnFirst();            
+            //switchIn();
+            //entryHazards();
+            //abilityCheck();
+            //turnFirst();
+            //beforeMove();
+            //tryMove(); If pokemon can even do it or other conditions;
+            //prepareMove(); for multi-turn moves, charging, etc.
+            //tryMove(); accuracy/Protect/immunities
+            //CalculateDamage(); damage calculation
+            //AfterMove(); status effects, recoil, etc.
+            //AfterMoveSecondary(); secondary effects, abilities, etc.
+
+            Random rng = new Random();
+            var context = new DamageContext
+            {
+                /*IsCritical = rng.Next(16) == 0, // Gen 3-5 standard 1/16 crit rate
+                ReflectUp = defender.ReflectTurns > 0,
+                LightScreenUp = defender.LightScreenTurns > 0,
+                Weather = Field.Weather,
+                FlashFireActive = attacker.currentMon.FlashFireActive,
+                ChargeActive = attacker.currentMon.ChargeActive,
+                Rng = rng*/
+            };//temporary
+        }
+        public static void PreSwitch(PlyerClient side1, PlyerClient side2, Field currentField)
+        {
+            //Happens before the switch, like for pursuit
         }
         public static void Weather(PlyerClient side1, PlyerClient side2, Field currentField)
         {
@@ -51,6 +77,10 @@ namespace Test
 
             }
         }
+        public static void AbilityCheck(PlyerClient side1, PlyerClient side2)
+        {
+            //check for abilities that affect the battle
+        }
         public static void switchIn()
         {
             
@@ -61,58 +91,52 @@ namespace Test
         }
 
 
-        public static void turnFirst(PlyerClient side1, PlyerClient side2)
+        public static PlyerClient turnFirst(PlyerClient side1, PlyerClient side2)
         {
             Random rng = new Random();
-            var context = new DamageContext
-            {
-                /*IsCritical = rng.Next(16) == 0, // Gen 3-5 standard 1/16 crit rate
-                ReflectUp = defender.ReflectTurns > 0,
-                LightScreenUp = defender.LightScreenTurns > 0,
-                Weather = Field.Weather,
-                FlashFireActive = attacker.currentMon.FlashFireActive,
-                ChargeActive = attacker.currentMon.ChargeActive,
-                Rng = rng*/
-            };
+
             if (side1.currentMove.Priority > 0 || side2.currentMove.Priority > 0)
             {
                 if (side1.currentMove.Priority > side2.currentMove.Priority)
                 {
-                    side1MoveFirst(side1, side2, context);
+                    return side1;
                 }
                 else if (side2.currentMove.Priority > side1.currentMove.Priority)
                 {
-                    side2MoveFirst(side1, side2, context);
+                    return side2;
                 }
                 else
                 {
-                    
+                    return null;
                 }
+                
             }
             else
             {
                 if (side1.currentMon.Speed > side2.currentMon.Speed)
                 {
-                    side1MoveFirst(side1, side2, context);
+                    return side1;
                 }
                 else if (side2.currentMon.Speed > side1.currentMon.Speed)
                 {
-                    side2MoveFirst(side1, side2, context);
+                    return side2;
                 }
                 else if (side2.currentMon.Speed == side1.currentMon.Speed)
                 {
                     int speedTie = rng.Next(0, 2);
                     if (speedTie == 0)
                     {
-                        side1MoveFirst(side1, side2, context);
+                        return side1;
                     }
                     else if (speedTie == 1)
                     {
-                        side2MoveFirst(side1, side2, context);
+                        return side2;
                     }
 
                 }
+                
             }
+            return null;
         }
         //move initiator
         private static void side1MoveFirst(PlyerClient side1, PlyerClient side2, DamageContext context)

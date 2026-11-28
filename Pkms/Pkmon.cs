@@ -13,7 +13,6 @@ namespace Test.Pkms
         public string Type2 { get; set; }
         public string Ability { get; set; }
         public string Ability2 { get; set; }
-        public string Ability3 { get; set; }
         public int MaxHP { get; set; }
         public int CurrentHP { get; set; }
         public int Atk { get; set; }
@@ -22,6 +21,7 @@ namespace Test.Pkms
         public int SpD { get; set; }
 
         public int Speed { get; set; }
+        public int EvasionStage { get; set; }
         public int AtkStage { get; set; }
         public int DefStage { get; set; }
         public int SpAStage { get; set; }

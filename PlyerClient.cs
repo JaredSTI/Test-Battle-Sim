@@ -8,6 +8,7 @@ namespace Test
 {
     public class PlyerClient
     {
+        public int first { get; set; } // 0 or 1, first or second in the turn
         public Pkmon currentMon { get; set; }
         Plyer player;
         public int PlayerId { get; set; } // 1 or 2
