@@ -13,9 +13,10 @@ namespace Test
             // To customize application configuration such as set high DPI settings or default font,
             // see https://aka.ms/applicationconfiguration.
             ApplicationConfiguration.Initialize();
-            Application.Run(new Form1());
             PkDatabase database = new PkDatabase();
             database.createDatabase();
+            Application.Run(new Form1());
+            
         }
     }
 }

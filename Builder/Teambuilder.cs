@@ -19,6 +19,9 @@ namespace Test
         readonly List<string> moves = new();
         // species name -> its abilities (Ability, Ability2, Ability3 where present and non-empty)
         readonly Dictionary<string, List<string>> abilitiesBySpecies = new(StringComparer.OrdinalIgnoreCase);
+        // species name -> moves it can learn in gens 1-3 (from the Learnset table).
+        // A species with no entry here (or an empty/missing Learnset table) is not restricted.
+        readonly Dictionary<string, List<string>> movesBySpecies = new(StringComparer.OrdinalIgnoreCase);
 
         // pokemon.db has no Items table, so this stays a code list. Add more as you like.
         static readonly string[] Items =
@@ -47,6 +50,10 @@ namespace Test
             foreach (var s in team) slotsList.Items.Add(SlotText(s));
             itemBox.Items.AddRange(Items);
 
+            // typed moves must be ones the Pokémon can actually learn
+            foreach (var m in moveBoxes) m.Leave += MoveBox_Leave;
+            speciesBox.Leave += (_, _) => CommitSpecies();
+
             // Database access happens in Load, which the Visual Studio designer never raises,
             // so the form still opens in the designer even when pokemon.db is missing.
             Load += TeamBuilder_Load;
@@ -67,11 +74,7 @@ namespace Test
             }
 
             speciesBox.Items.AddRange(species.ToArray());
-            foreach (var m in moveBoxes)
-            {
-                m.Items.Add("");
-                m.Items.AddRange(moves.ToArray());
-            }
+            RebuildMoveLists("", clearIllegal: false);   // all moves until a species is chosen
 
             loading = false;
             slotsList.SelectedIndex = 0;   // fires slotsList_SelectedIndexChanged -> LoadCurrent
@@ -132,6 +135,30 @@ namespace Test
                 using var r = cmd.ExecuteReader();
                 while (r.Read()) moves.Add(r.GetString(0));
             }
+
+            // ---- Learnsets (older databases have no Learnset table -> no restriction) ----
+            try
+            {
+                using var cmd = connection.CreateCommand();
+                cmd.CommandText = @"
+                    SELECT p.Name, m.Name
+                    FROM Learnset l
+                    JOIN Pokemon p ON p.Id = l.PokemonId
+                    JOIN Moves   m ON m.Id = l.MoveId
+                    ORDER BY m.Name";
+                using var r = cmd.ExecuteReader();
+                while (r.Read())
+                {
+                    string sp = r.GetString(0);
+                    if (!movesBySpecies.TryGetValue(sp, out var list))
+                        movesBySpecies[sp] = list = new List<string>();
+                    list.Add(r.GetString(1));
+                }
+            }
+            catch (SqliteException)
+            {
+                // no Learnset table yet
+            }
         }
 
         // ---------- event handlers (wired in the designer) ----------
@@ -145,7 +172,20 @@ namespace Test
 
         private void speciesBox_SelectedIndexChanged(object? sender, EventArgs e)
         {
-            // Field_Changed (TextChanged) already refreshes the ability list; nothing extra needed here.
+            CommitSpecies();   // picked from the dropdown
+        }
+
+        // Typed moves: accept only moves in the (already filtered) list, fixing the casing;
+        // anything else - unknown or not learnable by this Pokémon - is cleared.
+        private void MoveBox_Leave(object? sender, EventArgs e)
+        {
+            var box = (ComboBox)sender!;
+            string text = box.Text.Trim();
+            if (text.Length == 0 || box.Items.Count <= 1) return;   // nothing typed / data not loaded
+
+            string? match = box.Items.Cast<string>()
+                .FirstOrDefault(i => i.Equals(text, StringComparison.OrdinalIgnoreCase));
+            box.Text = match ?? "";
         }
 
         private void Field_Changed(object? sender, EventArgs e)
@@ -184,6 +224,40 @@ namespace Test
         static string SlotText(SetData s) =>
             string.IsNullOrWhiteSpace(s.Species) ? "(empty)" : s.Species;
 
+        // Moves the given species can learn; every move when the species or its learnset is unknown.
+        List<string> LegalMoves(string speciesName) =>
+            movesBySpecies.TryGetValue(speciesName, out var list) && list.Count > 0 ? list : moves;
+
+        // Called once a species has been chosen (picked from the list, or typed and left):
+        // restricts the four move dropdowns to its learnset and clears moves it can't have.
+        void CommitSpecies()
+        {
+            if (loading) return;
+            string name = (speciesBox.SelectedItem?.ToString() ?? speciesBox.Text).Trim();
+            if (!abilitiesBySpecies.ContainsKey(name)) return;   // not a known species (yet)
+
+            RebuildMoveLists(name, clearIllegal: true);
+            SaveCurrent();
+        }
+
+        void RebuildMoveLists(string speciesName, bool clearIllegal)
+        {
+            var legal = LegalMoves(speciesName);
+
+            bool prev = loading;
+            loading = true;   // don't save half-states while items are replaced
+            foreach (var box in moveBoxes)
+            {
+                string keep = box.Text.Trim();
+                box.Items.Clear();
+                box.Items.Add("");
+                box.Items.AddRange(legal.ToArray());
+                bool ok = keep.Length == 0 || legal.Contains(keep, StringComparer.OrdinalIgnoreCase);
+                box.Text = ok || !clearIllegal ? keep : "";
+            }
+            loading = prev;
+        }
+
         // Fill the ability dropdown with the selected species' abilities.
         // Keeps the current ability if it is valid, otherwise picks the first one.
         // If the species text isn't a known species yet (e.g. half-typed), leaves the list alone.
@@ -210,6 +284,7 @@ namespace Test
             nickBox.Text = s.Nickname;
             levelBox.Value = s.Level;
             RebuildAbilityList(s.Species, s.Ability);
+            RebuildMoveLists(s.Species, clearIllegal: false);   // texts are set just below
             if (!abilitiesBySpecies.ContainsKey(s.Species))
             {
                 abilityBox.Items.Clear();

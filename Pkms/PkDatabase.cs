@@ -6,10 +6,25 @@ namespace Test.Pkms
 {
     public class PkDatabase
     {
+        // Bump this whenever the tables or data below change; the database is rebuilt automatically.
+        // (LearnsetData.Version changes when the learnset data is regenerated.)
+        static int SchemaVersion => 2 + LearnsetData.Version;
+
+        public static string DbPath => System.IO.Path.Combine(AppContext.BaseDirectory, "pokemon.db");
+
         public void createDatabase()
         {
-            if (!Properties.Settings.Default.runOnce)
+            using (var connection = new SqliteConnection($"Data Source={DbPath}"))
             {
+                connection.Open();
+
+                // PRAGMA user_version is stored inside pokemon.db itself, so deleting the file
+                // (or an old/broken file) always triggers a rebuild - no per-user setting needed.
+                using (var check = connection.CreateCommand())
+                {
+                    check.CommandText = "PRAGMA user_version";
+                    if (Convert.ToInt32(check.ExecuteScalar()) == SchemaVersion) return;
+                }
 
 
                 string sql = @"
@@ -450,6 +465,7 @@ namespace Test.Pkms
         (385, 'Jirachi', 'Steel', 'Psychic', 'Serene Grace', NULL, 100, 100, 100, 100, 100, 100),
         (386, 'Deoxys', 'Psychic', NULL, 'Pressure', NULL, 50, 150, 50, 150, 50, 150);
 
+        INSERT INTO Moves VALUES
         (1, 'Pound', 40, 100, 'Normal', 35, 'Physical', 0, 0, NULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
         (2, 'Karate Chop', 50, 100, 'Fighting', 25, 'Physical', 0, 0, NULL, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
         (3, 'Double Slap', 15, 85, 'Normal', 10, 'Physical', 0, 0, NULL, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
@@ -805,26 +821,61 @@ namespace Test.Pkms
         (353, 'Doom Desire', 120, 85, 'Steel', 5, 'Physical', 0, 0, NULL, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
         (354, 'Psycho Boost', 140, 90, 'Psychic', 5, 'Special', 0, 0, NULL, 0, 0, 0, 0, 1, 0, 0, 0, 0, -2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);";
 
-                using (var connection = new SqliteConnection("Data Source=pokemon.db"))
+                // One transaction: if anything fails, nothing is half-created.
+                using (var tx = connection.BeginTransaction())
                 {
-                    connection.Open();
                     using (var command = connection.CreateCommand())
                     {
-                        command.CommandText = sql; 
+                        command.Transaction = tx;
+                        command.CommandText =
+                            "DROP TABLE IF EXISTS Learnset; DROP TABLE IF EXISTS Moves; DROP TABLE IF EXISTS Pokemon;" +
+                            sql +
+                            @"; CREATE TABLE Learnset (
+                                   PokemonId INTEGER NOT NULL,
+                                   MoveId INTEGER NOT NULL,
+                                   PRIMARY KEY (PokemonId, MoveId)
+                               );";
                         command.ExecuteNonQuery();
-                        Properties.Settings.Default.runOnce = true;
-                        Properties.Settings.Default.Save();
                     }
-                }
-                
-            }
 
+                    // Which moves each Pokemon can learn in Gen 3 (see LearnsetData.cs)
+                    using (var insert = connection.CreateCommand())
+                    {
+                        insert.Transaction = tx;
+                        insert.CommandText = "INSERT OR IGNORE INTO Learnset (PokemonId, MoveId) VALUES ($p, $m)";
+                        var pPoke = insert.Parameters.Add("$p", SqliteType.Integer);
+                        var pMove = insert.Parameters.Add("$m", SqliteType.Integer);
+
+                        foreach (string line in LearnsetData.Lines)
+                        {
+                            int colon = line.IndexOf(':');
+                            if (colon < 0) continue;
+                            int pokemonId = int.Parse(line.Substring(0, colon));
+                            foreach (string moveText in line.Substring(colon + 1).Split(',', StringSplitOptions.RemoveEmptyEntries))
+                            {
+                                pPoke.Value = pokemonId;
+                                pMove.Value = int.Parse(moveText);
+                                insert.ExecuteNonQuery();
+                            }
+                        }
+                    }
+
+                    using (var pragma = connection.CreateCommand())
+                    {
+                        pragma.Transaction = tx;
+                        pragma.CommandText = $"PRAGMA user_version = {SchemaVersion};";
+                        pragma.ExecuteNonQuery();
+                    }
+
+                    tx.Commit();
+                }
+            }
         }
 
     }
 }
 
-        
+
 class Dtbase
 {
 
