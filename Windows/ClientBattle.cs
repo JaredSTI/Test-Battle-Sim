@@ -9,6 +9,7 @@ using System.Text.Json;
 using System.Windows.Forms;
 using Test.Connection;
 using static System.Collections.Specialized.BitVector32;
+using System.Drawing.Drawing2D;
 
 namespace Test.Windows
 {
@@ -18,7 +19,7 @@ namespace Test.Windows
         PlyerClient player = new PlyerClient();
         public ClientBattle(NetworkSession session, bool isHost, int id)
         {
-            
+
             InitializeComponent();
             this.session = session;
             session.OnMessageReceived += Session_OnMessageReceived;
@@ -63,9 +64,10 @@ namespace Test.Windows
             string json = JsonSerializer.Serialize(player);
             await session.BroadcastAsync($"PLAYER|{json}");
         }
+
         // Receiving
-        
-        }
-    
+
     }
+
+}
 
