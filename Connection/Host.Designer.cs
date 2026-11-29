@@ -29,6 +29,7 @@
         private void InitializeComponent()
         {
             HostingLabel = new Label();
+            totalPlayers = new Label();
             SuspendLayout();
             // 
             // HostingLabel
@@ -41,11 +42,21 @@
             HostingLabel.TabIndex = 0;
             HostingLabel.Text = "Waiting...";
             // 
+            // totalPlayers
+            // 
+            totalPlayers.AutoSize = true;
+            totalPlayers.Font = new Font("Formula1 Display-Regular", 15.7499981F, FontStyle.Regular, GraphicsUnit.Point, 0);
+            totalPlayers.Location = new Point(301, 249);
+            totalPlayers.Name = "totalPlayers";
+            totalPlayers.Size = new Size(0, 25);
+            totalPlayers.TabIndex = 1;
+            // 
             // Host
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(800, 450);
+            Controls.Add(totalPlayers);
             Controls.Add(HostingLabel);
             Name = "Host";
             Text = "Host";
@@ -56,5 +67,6 @@
         #endregion
 
         private Label HostingLabel;
+        private Label totalPlayers;
     }
 }

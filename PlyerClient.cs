@@ -11,6 +11,7 @@ namespace Test
         public int first { get; set; } // 0 or 1, first or second in the turn
         public Point switchInPosition { get; set; }
         public Point spritePosition { get; set; }
+        public Team currentTeam { get; set; }
         public Pkmon currentMon { get; set; }
         Plyer player;
         public int PlayerId { get; set; } // 1 or 2

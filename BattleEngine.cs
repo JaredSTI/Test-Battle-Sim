@@ -26,7 +26,7 @@ namespace Test
         public int? FixedRoll;             // 85..100 for deterministic tests
     }
 
-    public static class BattleEngine
+    public class BattleEngine
     {
 
         //Field field = new Field();

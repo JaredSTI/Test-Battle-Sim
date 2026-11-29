@@ -14,6 +14,8 @@ namespace Test.Connection
     {
         TcpClient tcpInfoClient;
         LobbyClient.LobbyInfo lobbyStored;
+        // This window's own session (passed on to ClientBattle)
+        readonly NetworkSession session = new NetworkSession();
         public Client()
         {
             
@@ -50,9 +52,8 @@ namespace Test.Connection
         }
         private async void Client_Join(object sender, EventArgs e)
         {
-            NetworkSession.IsHost = false;
-            NetworkSession.ClientConnection = await LobbyClient.JoinLobbyAsync(lobbyStored);
-            NetworkSession.StartClientListener();
+            await LobbyClient.JoinLobbyAsync(lobbyStored, session);
+            session.StartClientListener();
 
             //var tcpClient = await LobbyClient.JoinLobbyAsync(lobbyStored);
             //tcpInfoClient = tcpClient;
@@ -62,7 +63,7 @@ namespace Test.Connection
         {
             this.Load += Client_Join;
 
-            ClientBattle clientBattleWindow = new ClientBattle(NetworkSession.ClientConnection, false, 0);
+            ClientBattle clientBattleWindow = new ClientBattle(session, false, 0);
             clientBattleWindow.ShowDialog();
         }*/
         private async void joinBtn_Click(object sender, EventArgs e)
@@ -78,12 +79,12 @@ namespace Test.Connection
             try
             {
                 // 1. Connect and WAIT for it to finish before opening the next form
-                NetworkSession.IsHost = false;
-                NetworkSession.ClientConnection = await LobbyClient.JoinLobbyAsync(lobbyStored);
-                NetworkSession.StartClientListener();
+                await LobbyClient.JoinLobbyAsync(lobbyStored, session);
 
-                // 2. Now NetworkSession.ClientConnection is guaranteed to be connected!
-                ClientBattle clientBattleWindow = new ClientBattle(NetworkSession.ClientConnection, false, 0);
+                // 2. Create the battle window first so it can subscribe to session.OnMessageReceived,
+                //    then start listening so no early messages are missed.
+                ClientBattle clientBattleWindow = new ClientBattle(session, false, 0);
+                session.StartClientListener();
 
                 // 3. Use Show() + Hide() instead of ShowDialog() so forms transition cleanly
                 clientBattleWindow.Show();
