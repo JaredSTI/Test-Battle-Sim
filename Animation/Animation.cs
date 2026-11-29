@@ -4,9 +4,9 @@ using System.Text;
 
 namespace Test.Animation
 {
-    public class Animation
+    public static class Animation
     {
-        public void animationImpact(string type, Point position)
+        public static void animationImpact(string type, Point position)
         {
             if(type.Equals("SMALL"))
             {
@@ -17,29 +17,45 @@ namespace Test.Animation
                 
             }
         }
-        public void animationFaint(Point position)
+        public static void animationFaint(Point position)
         {
             
         }
-        public void animationPoison(Point position)
+        public static void animationPoison(Point position)
         {
 
         }
-        public void animationParalyze(Point position)
+        public static void animationParalyze(Point position)
         {
 
         }
-        public void animationSleep(Point position)
+        public static void animationSleep(Point position)
         {
 
         }
-        public void animationBurn(Point position)
+        public static void animationBurn(Point position)
         {
 
         }
-        public void animationSwitchIn(Point position)
+        public static void animationSwitchIn(Point position)
         {
 
+        }
+        private static async Task ShakeAsync(Control ctrl, int intensity = 6, int durationMs = 400)
+        {
+            Point origin = ctrl.Location;
+            var rng = new Random();
+            var end = DateTime.UtcNow.AddMilliseconds(durationMs);
+
+            while (DateTime.UtcNow < end)
+            {
+                ctrl.Location = new Point(
+                    origin.X + rng.Next(-intensity, intensity + 1),
+                    origin.Y + rng.Next(-intensity, intensity + 1));
+                await Task.Delay(16);   // ~60 fps
+            }
+
+            ctrl.Location = origin;     // always snap back
         }
 
     }

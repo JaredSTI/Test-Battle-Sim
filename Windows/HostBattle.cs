@@ -37,9 +37,23 @@ namespace Test.Windows
         {
             if (IsDisposed) return;
             if (InvokeRequired) { BeginInvoke(() => Session_OnMessageReceived(message)); return; }
-            HandleMessage(message);
+            if (message.ToString().Contains("PLAYER"))
+            {
+                HandleMessage(message);
+
+            }
+            else if (message.ToString().Contains("MOVE"))
+            {
+                compileActions(message);
+            }
+            else
+            {
+                // Handle other messages as needed
+                HandleMessage(message);
+            }
             // TODO: handle the incoming message here
         }
+
         private void HandleMessage(string msg)
         {
             int sep = msg.IndexOf('|');
@@ -51,6 +65,25 @@ namespace Test.Windows
                 PlyerClient? p = JsonSerializer.Deserialize<PlyerClient>(payload);
                 Players.Add(p);
             }
+        }
+        private void startBtn_Click(object sender, EventArgs e)
+        {
+            Engine.playerData(Players);
+        }
+        private void compileActions(string msg)
+        {
+            int sep = msg.IndexOf('|');
+            string type = msg[..sep];
+            string payload = msg[(sep + 1)..];
+            if (type == "MOVE")
+            {
+                
+                //Engine.CompileActions(move);
+            }
+        }
+        private void compileActionsBtn_Click(object sender, EventArgs e)
+        {
+            
         }
     }
 }

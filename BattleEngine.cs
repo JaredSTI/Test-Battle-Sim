@@ -28,7 +28,17 @@ namespace Test
 
     public class BattleEngine
     {
-
+        public List<PlyerClient> Players;
+        
+        public void playerData(List<PlyerClient> data)
+        {
+            foreach (var player in data)
+            {
+                Players.Add(player);
+                Players.Sort((p1, p2) => p1.PlayerId.CompareTo(p2.PlayerId));
+            }
+            Players.Sort((p1, p2) => p1.PlayerId.CompareTo(p2.PlayerId));
+        }
         //Field field = new Field();
         public static void BattleStart(Field currentField)
         {
