@@ -93,6 +93,7 @@ namespace Test
     {
         public const int MaxTotalEv = 510;
         public const int MaxSingleEv = 255;
+        public const int MaxIv = 31;
         const int MaxProblemsShown = 12;
 
         // Returns a list of human-readable problems; an empty list means the team is legal.
@@ -154,6 +155,13 @@ namespace Test
                 int total = evs.Sum();
                 if (total > MaxTotalEv)
                     problems.Add($"{label}: EVs total {total}, max is {MaxTotalEv}.");
+
+                // IVs (a missing array means "all 31", e.g. teams saved before IVs existed)
+                var ivs = s.Ivs ?? new[] { 31, 31, 31, 31, 31, 31 };
+                if (ivs.Length != 6)
+                    problems.Add($"{label}: needs exactly 6 IVs.");
+                else if (ivs.Any(v => v < 0 || v > MaxIv))
+                    problems.Add($"{label}: each IV must be between 0 and {MaxIv}.");
             }
 
             if (filled == 0) problems.Add("The team is empty.");

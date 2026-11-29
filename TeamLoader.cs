@@ -12,7 +12,7 @@ namespace Test
     // Fields the Team Builder doesn't have (stat stages, burn, current status...) keep their defaults.
     public static class TeamLoader
     {
-        const int Iv = 31;   // same default as Team.ivs; the Team Builder has no IV or nature fields
+        const int DefaultIv = 31;   // used only if a set has no IV data; the Team Builder has no nature field
 
         class Species
         {
@@ -20,10 +20,20 @@ namespace Test
             public int HP, Atk, Def, SpA, SpD, Speed;
         }
 
-        // Loads and checks the saved team, then builds it.
-        //   makeMove: builds your Move object from a move NAME (see the example in the comment below).
+        // Loads and checks the saved team, then builds it; moves come straight from the Moves table in pokemon.db.
         // Returns false (team = null) if the team is missing or illegal; the windows already show a message
         // for that via TeamValidator.CheckSavedTeam, so call that first if you want the user to see why.
+        public static bool TryLoad(out Team? team)
+        {
+            Dictionary<string, MoveRow> rows;
+            try { rows = LoadMoveRows(); }
+            catch (Exception) { team = null; return false; }
+
+            // every call builds a NEW Move, so two Pokemon with the same move don't share PP
+            return TryLoad(name => rows[name].ToMove(), out team);
+        }
+
+        // Same, but you supply the Move builder (makeMove: move NAME -> Move) if you don't want the database version.
         public static bool TryLoad(Func<string, Move> makeMove, out Team? team)
         {
             team = null;
@@ -50,12 +60,13 @@ namespace Test
                 if (!species.TryGetValue(s.Species.Trim(), out var b)) return false;
 
                 int[] ev = s.Evs;
-                int hp = HpStat(b.HP, ev[0], s.Level);
-                int atk = OtherStat(b.Atk, ev[1], s.Level);
-                int def = OtherStat(b.Def, ev[2], s.Level);
-                int spa = OtherStat(b.SpA, ev[3], s.Level);
-                int spd = OtherStat(b.SpD, ev[4], s.Level);
-                int spe = OtherStat(b.Speed, ev[5], s.Level);
+                int[] iv = s.Ivs is { Length: 6 } ? s.Ivs : Enumerable.Repeat(DefaultIv, 6).ToArray();
+                int hp = HpStat(b.HP, iv[0], ev[0], s.Level);
+                int atk = OtherStat(b.Atk, iv[1], ev[1], s.Level);
+                int def = OtherStat(b.Def, iv[2], ev[2], s.Level);
+                int spa = OtherStat(b.SpA, iv[3], ev[3], s.Level);
+                int spd = OtherStat(b.SpD, iv[4], ev[4], s.Level);
+                int spe = OtherStat(b.Speed, iv[5], ev[5], s.Level);
 
                 var moves = s.Moves.Where(m => !string.IsNullOrWhiteSpace(m))
                                    .Select(m => makeMove(m.Trim())).ToList();
@@ -76,11 +87,74 @@ namespace Test
         }
 
         // Gen 3 formulas, neutral nature (the builder has no nature field).
-        static int HpStat(int baseStat, int ev, int level) =>
-            ((2 * baseStat + Iv + ev / 4) * level) / 100 + level + 10;
+        static int HpStat(int baseStat, int iv, int ev, int level) =>
+            ((2 * baseStat + iv + ev / 4) * level) / 100 + level + 10;
 
-        static int OtherStat(int baseStat, int ev, int level) =>
-            ((2 * baseStat + Iv + ev / 4) * level) / 100 + 5;
+        static int OtherStat(int baseStat, int iv, int ev, int level) =>
+            ((2 * baseStat + iv + ev / 4) * level) / 100 + 5;
+
+        // One row of the Moves table; ToMove() turns it into the game's Move class.
+        class MoveRow
+        {
+            public string Name = "", Type = "", Category = "";
+            public int Power, Accuracy, PP, Priority, StatusEffectChance;
+            public bool HasStatusEffect, Burn, Poison, Paralyze, Confuse, Freeze, Sleep, OtherEffect;
+            // Move.*Stage are bools: true when the move changes that stage at all
+            public bool AtkStage, DefStage, SpAStage, SpDStage, SpeedStage, EvasionStage;
+
+            public Move ToMove() => new Move(Name, Power, Accuracy, Type, PP, Category, Priority,
+                HasStatusEffect, StatusEffectChance, Burn, Poison, Paralyze, Confuse, Freeze, Sleep,
+                AtkStage, DefStage, SpAStage, SpDStage, SpeedStage, EvasionStage, OtherEffect);
+        }
+
+        static Dictionary<string, MoveRow> LoadMoveRows()
+        {
+            string next2Exe = Path.Combine(AppContext.BaseDirectory, "pokemon.db");
+            string path = File.Exists(next2Exe) ? next2Exe : "pokemon.db";
+            var cs = new SqliteConnectionStringBuilder { DataSource = path, Mode = SqliteOpenMode.ReadOnly }.ToString();
+
+            var map = new Dictionary<string, MoveRow>(StringComparer.OrdinalIgnoreCase);
+            using var connection = new SqliteConnection(cs);
+            connection.Open();
+            using var cmd = connection.CreateCommand();
+            cmd.CommandText = "SELECT * FROM Moves";   // columns are read by name below
+            using var r = cmd.ExecuteReader();
+
+            int Col(string n) => r.GetOrdinal(n);
+            int Int(string n) { int i = Col(n); return r.IsDBNull(i) ? 0 : r.GetInt32(i); }   // NULL -> 0
+            bool Flag(string n) => Int(n) != 0;
+
+            while (r.Read())
+            {
+                var m = new MoveRow
+                {
+                    Name = r.GetString(Col("Name")),
+                    Type = r.GetString(Col("Type")),
+                    Category = r.GetString(Col("Category")),
+                    Power = Int("Power"),
+                    Accuracy = Int("Accuracy"),
+                    PP = Int("PP"),
+                    Priority = Int("Priority"),
+                    HasStatusEffect = Flag("hasStatusEffect"),
+                    StatusEffectChance = Int("StatusEffectChance"),
+                    Burn = Flag("isBurn"),
+                    Poison = Flag("isPoison"),
+                    Paralyze = Flag("isParalyze"),
+                    Confuse = Flag("isConfuse"),
+                    Freeze = Flag("isFreeze"),
+                    Sleep = Flag("isSleep"),
+                    OtherEffect = Flag("hasOtherSpecialEffect"),
+                    AtkStage = Flag("AtkStage"),
+                    DefStage = Flag("DefStage"),
+                    SpAStage = Flag("SpAStage"),
+                    SpDStage = Flag("SpDStage"),
+                    SpeedStage = Flag("SpeedStage"),
+                    EvasionStage = Flag("EvasionStage"),
+                };
+                map[m.Name] = m;
+            }
+            return map;
+        }
 
         static Dictionary<string, Species> LoadSpecies()
         {

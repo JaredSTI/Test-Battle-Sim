@@ -33,6 +33,7 @@ namespace Test
 
         static readonly string[] StatNames = { "HP", "Atk", "Def", "SpA", "SpD", "Spe" };
         const int MaxTotalEv = 510;
+        const int MaxIv = 31;
 
         readonly List<SetData> team = Enumerable.Range(0, 6).Select(_ => new SetData()).ToList();
         int current = 0;
@@ -47,6 +48,7 @@ namespace Test
 
         ComboBox[] moveBoxes = null!;
         NumericUpDown[] evBoxes = null!;
+        NumericUpDown[] ivBoxes = null!;   // created in code, next to the EV boxes
 
         public TeamBuilder()
         {
@@ -54,6 +56,7 @@ namespace Test
 
             moveBoxes = new[] { move1Box, move2Box, move3Box, move4Box };
             evBoxes = new[] { evHp, evAtk, evDef, evSpa, evSpd, evSpe };
+            CreateIvBoxes();
 
             foreach (var s in team) slotsList.Items.Add(SlotText(s));
             itemBox.Items.AddRange(Items);
@@ -68,6 +71,53 @@ namespace Test
 
             // save the team whenever the form closes
             FormClosing += (_, _) => { SaveCurrent(); SaveTeamToFile(TeamPath); };
+        }
+
+        // IV boxes are added in code, one beside each EV box (same size/font), so no designer change is needed.
+        // Move them in the designer later if you like: just replace this with real controls named the same.
+        void CreateIvBoxes()
+        {
+            ivBoxes = new NumericUpDown[6];
+            for (int i = 0; i < 6; i++)
+            {
+                var ev = evBoxes[i];
+                var iv = new NumericUpDown
+                {
+                    Minimum = 0,
+                    Maximum = MaxIv,
+                    Value = MaxIv,
+                    Size = ev.Size,
+                    Font = ev.Font,
+                    Location = new Point(ev.Right + 8, ev.Top),
+                    TabIndex = ev.TabIndex + 50
+                };
+                iv.ValueChanged += Field_Changed;
+                ev.Parent!.Controls.Add(iv);
+                ivBoxes[i] = iv;
+            }
+            var header = new Label { Text = "IVs", AutoSize = true, Location = new Point(evBoxes[0].Right + 8, evBoxes[0].Top - 18) };
+            evBoxes[0].Parent!.Controls.Add(header);
+
+            var customise = new Button
+            {
+                Text = "IVs HEER",
+                AutoSize = true,
+                Location = new Point(ivBoxes[0].Left + 200, ivBoxes[5].Bottom - 100)
+            };
+            customise.Click += ivEditBtn_Click;
+            evBoxes[0].Parent!.Controls.Add(customise);
+        }
+
+        // Opens the IV customiser (sliders, presets, Hidden Power helper) for the selected slot.
+        private void ivEditBtn_Click(object? sender, EventArgs e)
+        {
+            using var dlg = new IvEditor(ivBoxes.Select(b => (int)b.Value).ToArray(), speciesBox.Text.Trim());
+            if (dlg.ShowDialog(this) != DialogResult.OK) return;
+
+            loading = true;   // set all six quietly, then save once
+            for (int i = 0; i < 6; i++) ivBoxes[i].Value = dlg.Ivs[i];
+            loading = false;
+            SaveCurrent();
         }
 
         private void TeamBuilder_Load(object? sender, EventArgs e)
@@ -288,6 +338,10 @@ namespace Test
                     for (int k = 0; k < 6; k++)
                         ev[k] = s.Evs != null && k < s.Evs.Length ? Math.Clamp(s.Evs[k], 0, 255) : 0;
                     s.Evs = ev;
+                    var iv = new int[6];
+                    for (int k = 0; k < 6; k++)   // files saved before IVs existed (or missing values) -> 31
+                        iv[k] = s.Ivs != null && k < s.Ivs.Length ? Math.Clamp(s.Ivs[k], 0, MaxIv) : MaxIv;
+                    s.Ivs = iv;
                     s.Level = Math.Clamp(s.Level, (int)levelBox.Minimum, (int)levelBox.Maximum);
 
                     team[i] = s;
@@ -395,6 +449,7 @@ namespace Test
             itemBox.Text = s.Item;
             for (int i = 0; i < 4; i++) moveBoxes[i].Text = s.Moves[i];
             for (int i = 0; i < 6; i++) evBoxes[i].Value = s.Evs[i];
+            for (int i = 0; i < 6; i++) ivBoxes[i].Value = Math.Clamp(s.Ivs[i], 0, MaxIv);
             loading = false;
             UpdateEvTotal();
             RefreshExport();
@@ -403,7 +458,7 @@ namespace Test
         // controls -> team
         void SaveCurrent()
         {
-            if (loading || evBoxes == null) return;
+            if (loading || evBoxes == null || ivBoxes == null) return;
             var s = team[current];
             s.Species = speciesBox.Text.Trim();
             s.Nickname = nickBox.Text.Trim();
@@ -412,6 +467,7 @@ namespace Test
             s.Item = itemBox.Text.Trim();
             for (int i = 0; i < 4; i++) s.Moves[i] = moveBoxes[i].Text.Trim();
             for (int i = 0; i < 6; i++) s.Evs[i] = (int)evBoxes[i].Value;
+            for (int i = 0; i < 6; i++) s.Ivs[i] = (int)ivBoxes[i].Value;
             RefreshSlotText();
             UpdateEvTotal();
             RefreshExport();
@@ -447,6 +503,9 @@ namespace Test
                 var evs = Enumerable.Range(0, 6).Where(i => s.Evs[i] > 0).Select(i => $"{s.Evs[i]} {StatNames[i]}").ToList();
                 if (evs.Count > 0) sb.AppendLine("EVs: " + string.Join(" / ", evs));
 
+                var ivs = Enumerable.Range(0, 6).Where(i => s.Ivs[i] != MaxIv).Select(i => $"{s.Ivs[i]} {StatNames[i]}").ToList();
+                if (ivs.Count > 0) sb.AppendLine("IVs: " + string.Join(" / ", ivs));
+
                 foreach (var m in s.Moves.Where(m => !string.IsNullOrWhiteSpace(m)))
                     sb.AppendLine($"- {m}");
                 sb.AppendLine();
@@ -465,5 +524,6 @@ namespace Test
         public string Item = "";
         public string[] Moves = { "", "", "", "" };
         public int[] Evs = new int[6];   // HP, Atk, Def, SpA, SpD, Spe
+        public int[] Ivs = { 31, 31, 31, 31, 31, 31 };   // same order, 0-31
     }
 }
