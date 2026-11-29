@@ -1,4 +1,5 @@
 using Test.Connection;
+using Test;
 
 namespace Test
 {
@@ -27,7 +28,9 @@ namespace Test
 
         private void Teambuilderbtn_Click(object sender, EventArgs e)
         {
-            Teambuilder teamWindow = new Teambuilder();
+            //Teambuilder teamWindow = new Teambuilder();
+            //teamWindow.ShowDialog();
+            TeamBuilder teamWindow = new TeamBuilder();
             teamWindow.ShowDialog();
         }
 
