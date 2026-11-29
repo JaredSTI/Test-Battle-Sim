@@ -30,6 +30,7 @@
         {
             label1 = new Label();
             listBox1 = new ListBox();
+            joinBtn = new Button();
             SuspendLayout();
             // 
             // label1
@@ -50,11 +51,24 @@
             listBox1.Size = new Size(394, 289);
             listBox1.TabIndex = 7;
             // 
+            // joinBtn
+            // 
+            joinBtn.FlatStyle = FlatStyle.Flat;
+            joinBtn.Font = new Font("F1 2021 Display Regular", 11.25F, FontStyle.Bold, GraphicsUnit.Point, 0);
+            joinBtn.Location = new Point(370, 410);
+            joinBtn.Name = "joinBtn";
+            joinBtn.Size = new Size(75, 23);
+            joinBtn.TabIndex = 9;
+            joinBtn.Text = "Join";
+            joinBtn.UseVisualStyleBackColor = true;
+            joinBtn.Click += joinBtn_Click;
+            // 
             // Client
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(812, 450);
+            Controls.Add(joinBtn);
             Controls.Add(label1);
             Controls.Add(listBox1);
             Name = "Client";
@@ -67,5 +81,6 @@
 
         private Label label1;
         private ListBox listBox1;
+        private Button joinBtn;
     }
 }

@@ -6,6 +6,7 @@ using System.Net.Sockets;
 
 namespace Test.Connection
 {
+    
     public class connection
     {
 
@@ -13,8 +14,10 @@ namespace Test.Connection
     
     public class LobbyHost
     {
+        int id;
         public static async Task StartLobbyAsync(string lobbyName)
         {
+            int id = 1;
             // 1. Start TCP Lobby Server on port 0 (OS picks a free port automatically)
             var tcpListener = new TcpListener(IPAddress.Any, 0);
             tcpListener.Start();
@@ -32,6 +35,7 @@ namespace Test.Connection
 
                     if (message == "DISCOVER_LOBBY")
                     {
+                        
                         // Reply with Lobby Name and the dynamic TCP port
                         string reply = $"{lobbyName}|{assignedTcpPort}";
                         byte[] replyBytes = Encoding.UTF8.GetBytes(reply);
@@ -45,12 +49,17 @@ namespace Test.Connection
             {
                 TcpClient player = await tcpListener.AcceptTcpClientAsync();
                 Console.WriteLine($"Player joined from {player.Client.RemoteEndPoint}!");
+                //id++;
+                //byte[] message = Encoding.UTF8.GetBytes($"{id}");
+                NetworkSession.IsHost = true;
+                NetworkSession.AddAndListenToPlayer(player);
                 // Handle player communication here...
             }
         }
     }
    public class LobbyClient
     {
+        int id;
         public record LobbyInfo(string Name, IPAddress IpAddress, int Port);
 
         // Method 1: Scans the LAN and returns all found lobbies
@@ -98,7 +107,105 @@ namespace Test.Connection
         {
             var tcpClient = new TcpClient();
             await tcpClient.ConnectAsync(lobby.IpAddress, lobby.Port);
+            NetworkSession.ClientConnection = tcpClient;
             return tcpClient;
         }
     }
+    public static class NetworkSession
+    {
+        public static bool IsHost { get; set; }
+        public static TcpClient? ClientConnection { get; set; }
+        public static List<TcpClient> ConnectedPlayers { get; } = new();
+
+        // Any active Form can subscribe to this to receive incoming messages
+        public static event Action<string>? OnMessageReceived;
+
+        /// <summary>
+        /// Call this once on the Client right after JoinLobbyAsync succeeds.
+        /// </summary>
+        public static void StartClientListener()
+        {
+            if (ClientConnection == null) return;
+            _ = ListenToStreamAsync(ClientConnection, isHostRelay: false);
+        }
+
+        /// <summary>
+        /// Call this on the Host for each player inside OnPlayerJoined.
+        /// </summary>
+        public static void AddAndListenToPlayer(TcpClient player)
+        {
+            ConnectedPlayers.Add(player);
+            _ = ListenToStreamAsync(player, isHostRelay: true);
+        }
+
+        /// <summary>
+        /// Broadcasts a message to everyone in the session from any Form.
+        /// </summary>
+        public static async Task BroadcastAsync(string message)
+        {
+            if (IsHost)
+            {
+                // Host sends directly to all connected clients
+                await SendToAllClientsAsync(message);
+            }
+            else if (ClientConnection != null && ClientConnection.Connected)
+            {
+                // Client sends to Host (Host will relay it to everyone else)
+                var writer = new StreamWriter(ClientConnection.GetStream(), Encoding.UTF8) { AutoFlush = true };
+                await writer.WriteLineAsync(message);
+            }
+        }
+
+        private static async Task SendToAllClientsAsync(string message, TcpClient? excludeClient = null)
+        {
+            // Iterate backwards in case a disconnected player needs to be removed
+            for (int i = ConnectedPlayers.Count - 1; i >= 0; i--)
+            {
+                var player = ConnectedPlayers[i];
+                if (player == excludeClient) continue;
+
+                try
+                {
+                    if (player.Connected)
+                    {
+                        var writer = new StreamWriter(player.GetStream(), Encoding.UTF8) { AutoFlush = true };
+                        await writer.WriteLineAsync(message);
+                    }
+                }
+                catch
+                {
+                    // Player disconnected
+                    ConnectedPlayers.RemoveAt(i);
+                }
+            }
+        }
+
+        private static async Task ListenToStreamAsync(TcpClient sender, bool isHostRelay)
+        {
+            try
+            {
+                using var reader = new StreamReader(sender.GetStream(), Encoding.UTF8);
+                while (sender.Connected)
+                {
+                    string? message = await reader.ReadLineAsync();
+                    if (message == null) break; // Disconnected cleanly
+
+                    // 1. Trigger event so the Host or Client UI updates
+                    OnMessageReceived?.Invoke(message);
+
+                    // 2. If we are the Host, forward this client's message to all OTHER players
+                    if (isHostRelay)
+                    {
+                        await SendToAllClientsAsync(message, excludeClient: sender);
+                    }
+                }
+            }
+            catch { /* Handle abrupt disconnect */ }
+            finally
+            {
+                if (isHostRelay) ConnectedPlayers.Remove(sender);
+            }
+        }
+    }
+
 }

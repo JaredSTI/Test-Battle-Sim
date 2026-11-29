@@ -19,7 +19,7 @@ namespace Test.Connection
         private async void Host_Load(object sender, EventArgs e)
         {
             // 1. Await the async method to get the actual result
-            await LobbyClient.FindLobbiesAsync();
+            await LobbyHost.StartLobbyAsync("default");
 
             
         }
