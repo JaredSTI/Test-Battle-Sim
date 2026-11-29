@@ -18,18 +18,25 @@ namespace Test.Connection
         readonly NetworkSession session = new NetworkSession();
         public Client()
         {
-            
+
             InitializeComponent();
             joinBtn.Visible = false;
             this.Load += Client_Load;
-            if(listBox1.SelectedItem != null)
-            { 
+            if (listBox1.SelectedItem != null)
+            {
                 lobbyStored = (LobbyClient.LobbyInfo)listBox1.SelectedItem;
             }
         }
 
         private async void Client_Load(object sender, EventArgs e)
         {
+            // Don't let anyone browse lobbies with a missing or illegal team.
+            if (!TeamValidator.CheckSavedTeam(this, "join a lobby"))
+            {
+                BeginInvoke(new Action(Close));
+                return;
+            }
+
             // 1. Await the async method to get the actual result
             var lobbies = await LobbyClient.FindLobbiesAsync();
 
@@ -38,7 +45,7 @@ namespace Test.Connection
 
             if (lobbies != null)
             {
-                
+
                 joinBtn.Visible = true;
                 // Use AddRange if FindLobbiesAsync returns a collection/array
                 listBox1.Items.AddRange(lobbies.ToArray());
@@ -47,7 +54,7 @@ namespace Test.Connection
                 {
                     lobbyStored = lobbies[listBox1.SelectedIndex]; // Store the first lobby for later use
                 }
-               
+
             }
         }
         private async void Client_Join(object sender, EventArgs e)
@@ -68,6 +75,9 @@ namespace Test.Connection
         }*/
         private async void joinBtn_Click(object sender, EventArgs e)
         {
+            // Re-check: the team may have been edited in the Team Builder since this window opened.
+            if (!TeamValidator.CheckSavedTeam(this, "join a lobby")) return;
+
             if (lobbyStored == null)
             {
                 MessageBox.Show("Please select a lobby first.");

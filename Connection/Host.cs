@@ -14,6 +14,7 @@ namespace Test.Connection
     {
         string lobbyName;
         public int id;
+        readonly bool teamOk;   // false -> window closes itself as soon as it loads
 
         // This window's own session (not shared with any other window)
         public NetworkSession Session { get; } = new NetworkSession();
@@ -21,7 +22,8 @@ namespace Test.Connection
         public Host()
         {
             InitializeComponent();
-            lobbyName = ShowInputDialog("Enter Lobby Name:", "NGGER");
+            teamOk = TeamValidator.CheckSavedTeam(null, "host a lobby");
+            lobbyName = teamOk ? ShowInputDialog("Enter Lobby Name:", "Lobby") : "";
             this.Load += Host_Load;
             Session.IsHost = true;
             totalPlayers.Text = $"Total Players: {1}";
@@ -29,6 +31,12 @@ namespace Test.Connection
 
         private async void Host_Load(object sender, EventArgs e)
         {
+            if (!teamOk)
+            {
+                BeginInvoke(new Action(Close));
+                return;
+            }
+
             // Subscribe BEFORE starting the lobby: StartLobbyAsync runs forever, so code after the await never executes.
             Session.ConnectedPlayersChanged += Session_ConnectedPlayersChanged;
             FormClosed += (_, _) => Session.ConnectedPlayersChanged -= Session_ConnectedPlayersChanged;
@@ -71,6 +79,9 @@ namespace Test.Connection
 
         private async void StartBtn_Click(object sender, EventArgs e)
         {
+            // Re-check: the team may have been edited in the Team Builder since this window opened.
+            if (!TeamValidator.CheckSavedTeam(this, "start the battle")) return;
+
             HostBattle hostBattleWindow = new HostBattle(Session, false, 1);
             //Session.StartHostListener();
         }

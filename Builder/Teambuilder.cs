@@ -6,6 +6,7 @@ using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
 using System.Windows.Forms;
 
 namespace Test
@@ -24,7 +25,7 @@ namespace Test
         readonly Dictionary<string, List<string>> movesBySpecies = new(StringComparer.OrdinalIgnoreCase);
 
         // pokemon.db has no Items table, so this stays a code list. Add more as you like.
-        static readonly string[] Items =
+        internal static readonly string[] Items =
         {
             "", "Leftovers", "Choice Band", "Choice Specs", "Choice Scarf", "Life Orb", "Focus Sash",
             "Sitrus Berry", "Lum Berry", "Shell Bell", "Scope Lens", "Quick Claw", "Light Ball", "Soul Dew"
@@ -35,6 +36,13 @@ namespace Test
 
         readonly List<SetData> team = Enumerable.Range(0, 6).Select(_ => new SetData()).ToList();
         int current = 0;
+
+        // ---- saved team (survives pokemon.db rebuilds because it lives in %AppData%) ----
+        internal static readonly string TeamPath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Test", "team.json");
+
+        // SetData uses public fields, so IncludeFields is required or nothing gets written.
+        internal static readonly JsonSerializerOptions JsonOpts = new() { IncludeFields = true, WriteIndented = true };
         bool loading = true;   // true while InitializeComponent / setup runs, so event handlers stay quiet
 
         ComboBox[] moveBoxes = null!;
@@ -57,6 +65,9 @@ namespace Test
             // Database access happens in Load, which the Visual Studio designer never raises,
             // so the form still opens in the designer even when pokemon.db is missing.
             Load += TeamBuilder_Load;
+
+            // save the team whenever the form closes
+            FormClosing += (_, _) => { SaveCurrent(); SaveTeamToFile(TeamPath); };
         }
 
         private void TeamBuilder_Load(object? sender, EventArgs e)
@@ -76,8 +87,28 @@ namespace Test
             speciesBox.Items.AddRange(species.ToArray());
             RebuildMoveLists("", clearIllegal: false);   // all moves until a species is chosen
 
+            bool restored = LoadTeamFromFile(TeamPath);  // restore last session's team (loading is still true)
+
             loading = false;
             slotsList.SelectedIndex = 0;   // fires slotsList_SelectedIndexChanged -> LoadCurrent
+
+            if (restored) WarnIfIllegal();
+        }
+
+        // Checks the whole team against the database and tells the user what's wrong.
+        // Nothing is changed or deleted - the team stays as it is so it can be fixed here.
+        void WarnIfIllegal()
+        {
+            if (species.Count == 0) return;                                   // database couldn't be read
+            if (team.All(t => string.IsNullOrWhiteSpace(t.Species))) return;  // nothing to check yet
+
+            var problems = TeamValidator.Validate(team, new ReferenceData(abilitiesBySpecies, movesBySpecies, moves));
+            if (problems.Count == 0) return;
+
+            MessageBox.Show(this,
+                "Your saved team has problems:\n\n" + TeamValidator.Format(problems) +
+                "\n\nYou won't be able to host or join until they're fixed.",
+                "Illegal team", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
         // ---------- database ----------
@@ -217,6 +248,77 @@ namespace Test
             LoadCurrent();
             RefreshSlotText();
             RefreshExport();
+        }
+
+        // ---------- saving / loading the team ----------
+
+        void SaveTeamToFile(string path)
+        {
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                File.WriteAllText(path, JsonSerializer.Serialize(team, JsonOpts));
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Couldn't save the team:\n{ex.Message}", "Team Builder",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
+        // Returns false if there was no file or it couldn't be read; the current team is left alone then.
+        bool LoadTeamFromFile(string path)
+        {
+            try
+            {
+                if (!File.Exists(path)) return false;
+                var saved = JsonSerializer.Deserialize<List<SetData>>(File.ReadAllText(path), JsonOpts);
+                if (saved == null) return false;
+
+                for (int i = 0; i < team.Count; i++)
+                {
+                    var s = i < saved.Count && saved[i] != null ? saved[i] : new SetData();
+
+                    // sanitise in case the file was edited or is from an older version
+                    s.Species ??= ""; s.Nickname ??= ""; s.Ability ??= ""; s.Item ??= "";
+                    var mv = new string[4];
+                    for (int k = 0; k < 4; k++) mv[k] = s.Moves != null && k < s.Moves.Length ? s.Moves[k] ?? "" : "";
+                    s.Moves = mv;
+                    var ev = new int[6];
+                    for (int k = 0; k < 6; k++)
+                        ev[k] = s.Evs != null && k < s.Evs.Length ? Math.Clamp(s.Evs[k], 0, 255) : 0;
+                    s.Evs = ev;
+                    s.Level = Math.Clamp(s.Level, (int)levelBox.Minimum, (int)levelBox.Maximum);
+
+                    team[i] = s;
+                    slotsList.Items[i] = SlotText(s);
+                }
+                return true;
+            }
+            catch (Exception)   // corrupt JSON etc. -> keep the current team
+            {
+                return false;
+            }
+        }
+
+        // Optional: add two buttons in the designer (saveBtn / loadBtn) and wire their Click events to these.
+        private void saveBtn_Click(object? sender, EventArgs e)
+        {
+            using var dlg = new SaveFileDialog { Filter = "Team (*.json)|*.json", FileName = "myteam.json" };
+            if (dlg.ShowDialog(this) == DialogResult.OK) { SaveCurrent(); SaveTeamToFile(dlg.FileName); }
+        }
+
+        private void loadBtn_Click(object? sender, EventArgs e)
+        {
+            using var dlg = new OpenFileDialog { Filter = "Team (*.json)|*.json" };
+            if (dlg.ShowDialog(this) != DialogResult.OK) return;
+            loading = true;
+            bool ok = LoadTeamFromFile(dlg.FileName);
+            loading = false;
+            if (!ok) { MessageBox.Show("Couldn't read that team file.", "Team Builder"); return; }
+            LoadCurrent();
+            RefreshSlotText();
+            WarnIfIllegal();
         }
 
         // ---------- logic ----------
