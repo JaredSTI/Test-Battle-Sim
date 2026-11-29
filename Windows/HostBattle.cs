@@ -19,13 +19,13 @@ namespace Test.Windows
 
         private readonly NetworkSession? session;
 
-        public HostBattle()
+        public HostBattle(NetworkSession session, bool isHost, int lobbyId)
         {
             InitializeComponent();
-            player.LobbyId = 1;
+            player.LobbyId = lobbyId;
         }
 
-        public HostBattle(NetworkSession session) : this()
+        public HostBattle(NetworkSession session)
         {
             this.session = session;
             session.OnMessageReceived += Session_OnMessageReceived;

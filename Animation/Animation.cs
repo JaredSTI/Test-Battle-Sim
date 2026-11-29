@@ -17,7 +17,30 @@ namespace Test.Animation
                 
             }
         }
+        public void animationFaint(Point position)
+        {
+            
+        }
+        public void animationPoison(Point position)
+        {
 
-        
+        }
+        public void animationParalyze(Point position)
+        {
+
+        }
+        public void animationSleep(Point position)
+        {
+
+        }
+        public void animationBurn(Point position)
+        {
+
+        }
+        public void animationSwitchIn(Point position)
+        {
+
+        }
+
     }
 }

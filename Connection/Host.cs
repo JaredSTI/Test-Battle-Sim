@@ -5,6 +5,8 @@ using System.Data;
 using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
+using Test.Windows;
+using static System.Collections.Specialized.BitVector32;
 
 namespace Test.Connection
 {
@@ -12,10 +14,10 @@ namespace Test.Connection
     {
         string lobbyName;
         public int id;
-        
+
         // This window's own session (not shared with any other window)
         public NetworkSession Session { get; } = new NetworkSession();
-        
+
         public Host()
         {
             InitializeComponent();
@@ -40,7 +42,7 @@ namespace Test.Connection
             if (IsDisposed) return;
             if (InvokeRequired) { BeginInvoke(Session_ConnectedPlayersChanged); return; }
             int i = 0;
-            if (Session.IsHost) i = 1;else i = 0;
+            if (Session.IsHost) i = 1; else i = 0;
             totalPlayers.Text = $"Total Players: {Session.ConnectedPlayers.Count + i}";
             await Session.BroadcastAsync($"{Session.ConnectedPlayers.Count + i}");
 
@@ -67,7 +69,10 @@ namespace Test.Connection
             return prompt.ShowDialog() == DialogResult.OK ? textBox.Text : "";
         }
 
-       
-        
+        private async void StartBtn_Click(object sender, EventArgs e)
+        {
+            HostBattle hostBattleWindow = new HostBattle(Session, false, 1);
+            //Session.StartHostListener();
+        }
     }
 }

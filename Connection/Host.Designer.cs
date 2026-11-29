@@ -30,6 +30,7 @@
         {
             HostingLabel = new Label();
             totalPlayers = new Label();
+            StartBtn = new Button();
             SuspendLayout();
             // 
             // HostingLabel
@@ -51,11 +52,24 @@
             totalPlayers.Size = new Size(0, 25);
             totalPlayers.TabIndex = 1;
             // 
+            // StartBtn
+            // 
+            StartBtn.FlatStyle = FlatStyle.Flat;
+            StartBtn.Font = new Font("F1 2021 Display Regular", 11.999999F, FontStyle.Regular, GraphicsUnit.Point, 0);
+            StartBtn.Location = new Point(355, 334);
+            StartBtn.Name = "StartBtn";
+            StartBtn.Size = new Size(75, 23);
+            StartBtn.TabIndex = 2;
+            StartBtn.Text = "Start";
+            StartBtn.UseVisualStyleBackColor = true;
+            StartBtn.Click += StartBtn_Click;
+            // 
             // Host
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(800, 450);
+            Controls.Add(StartBtn);
             Controls.Add(totalPlayers);
             Controls.Add(HostingLabel);
             Name = "Host";
@@ -68,5 +82,6 @@
 
         private Label HostingLabel;
         private Label totalPlayers;
+        private Button StartBtn;
     }
 }
