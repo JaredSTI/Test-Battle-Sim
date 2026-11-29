@@ -22,7 +22,7 @@ namespace Test.Pkms
         public bool isConfuse { get; set; }
         public bool isFreeze { get; set; }
         public bool isSleep { get; set; }
-        
+
         public bool AtkStage { get; set; }
         public bool DefStage { get; set; }
         public bool SpAStage { get; set; }
@@ -32,11 +32,17 @@ namespace Test.Pkms
 
         public bool hasOtherSpecialEffect { get; set; }
 
-        public Move(string name, int power, int accuracy = 100)
+        public Move(string Name, int Power, int Accuracy, string Type, int PP, string Category, int Priority, bool hasStatusEffect, int StatusEffectChance, bool isBurn, bool isPoison, bool isParalyze, bool isConfuse, bool isFreeze,
+            bool isSleep, bool AtkStage, bool DefStage, bool SpAStage, bool SpDStage, bool SpeedStage, bool EvasionStage, bool hasOtherSpecialEffect)
         {
-            Name = name;
-            Power = power;
-            Accuracy = accuracy;
+            this.Name = Name; this.Power = Power; this.Accuracy = Accuracy; this.Type = Type; this.PP = PP;
+            this.Category = Category; this.Priority = Priority;
+            this.hasStatusEffect = hasStatusEffect; this.StatusEffectChance = StatusEffectChance;
+            this.isBurn = isBurn; this.isPoison = isPoison; this.isParalyze = isParalyze;
+            this.isConfuse = isConfuse; this.isFreeze = isFreeze; this.isSleep = isSleep;
+            this.AtkStage = AtkStage; this.DefStage = DefStage; this.SpAStage = SpAStage;
+            this.SpDStage = SpDStage; this.SpeedStage = SpeedStage; this.EvasionStage = EvasionStage;
+            this.hasOtherSpecialEffect = hasOtherSpecialEffect;
         }
     }
 
