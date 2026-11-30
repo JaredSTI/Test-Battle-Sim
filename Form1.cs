@@ -37,7 +37,7 @@ namespace Test
         private void Hostbtn_Click(object sender, EventArgs e)
         {
             Host hostingWindow = new Host();
-            hostingWindow.ShowDialog();
+            hostingWindow.Show();
         }
     }
 }
