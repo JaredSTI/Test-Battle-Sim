@@ -48,18 +48,22 @@
             btnSecondAttack = new Button();
             btnFirstAttack = new Button();
             rtxtDialogue = new RichTextBox();
+            pictureBox1 = new PictureBox();
+            gradientPanel2.SuspendLayout();
             gradientPanel1.SuspendLayout();
             panelEnemy.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)picEnemyType).BeginInit();
             panelPlayer.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)picPlayerType).BeginInit();
             panel1.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)pictureBox1).BeginInit();
             SuspendLayout();
             // 
             // gradientPanel2
             // 
             gradientPanel2.ColorBottom = Color.FromArgb(160, 90, 48);
             gradientPanel2.ColorTop = Color.FromArgb(196, 122, 74);
+            gradientPanel2.Controls.Add(pictureBox1);
             gradientPanel2.Location = new Point(1, 219);
             gradientPanel2.Name = "gradientPanel2";
             gradientPanel2.Size = new Size(898, 164);
@@ -264,6 +268,14 @@
             rtxtDialogue.TabIndex = 1;
             rtxtDialogue.Text = " Dialogue box goes here";
             // 
+            // pictureBox1
+            // 
+            pictureBox1.Location = new Point(43, 3);
+            pictureBox1.Name = "pictureBox1";
+            pictureBox1.Size = new Size(204, 146);
+            pictureBox1.TabIndex = 0;
+            pictureBox1.TabStop = false;
+            // 
             // HostBattle
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
@@ -274,6 +286,7 @@
             Controls.Add(panel1);
             Name = "HostBattle";
             Text = "HostBattle";
+            gradientPanel2.ResumeLayout(false);
             gradientPanel1.ResumeLayout(false);
             panelEnemy.ResumeLayout(false);
             panelEnemy.PerformLayout();
@@ -283,6 +296,7 @@
             ((System.ComponentModel.ISupportInitialize)picPlayerType).EndInit();
             panel1.ResumeLayout(false);
             panel1.PerformLayout();
+            ((System.ComponentModel.ISupportInitialize)pictureBox1).EndInit();
             ResumeLayout(false);
         }
 
@@ -308,5 +322,6 @@
         private Button btnSecondAttack;
         private Button btnFirstAttack;
         private RichTextBox rtxtDialogue;
+        private PictureBox pictureBox1;
     }
 }

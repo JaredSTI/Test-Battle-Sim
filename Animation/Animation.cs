@@ -57,6 +57,20 @@ namespace Test.Animation
 
             ctrl.Location = origin;     // always snap back
         }
+        private static void loadSprite(PictureBox box, PlyerClient player, string side, Point location)
+        {
+            if (side.Equals("LEFT"))
+            {
+                box.Image = Image.FromFile($@"Sprites\ani\{player.currentMon.id}.gif");
+            }
+            else if (side.Equals("RIGHT"))
+            {
+                box.Image = Image.FromFile($@"Sprites\ani-back\{player.currentMon.id}.gif");
+            }
+            box.Location = location;
+            box.SizeMode = PictureBoxSizeMode.Zoom;
+            box.BackColor = Color.Transparent;
+        }
 
     }
 }

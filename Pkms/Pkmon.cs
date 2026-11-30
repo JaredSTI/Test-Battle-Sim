@@ -27,7 +27,7 @@ namespace Test.Pkms
         public int SpAStage { get; set; }
         public int SpDStage { get; set; }
         public bool IsBurned { get; set; }
-
+        public int id { get; set; }
         public List<Move> Moves { get; set; }
 
         public bool IsFainted => CurrentHP <= 0;

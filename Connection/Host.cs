@@ -13,6 +13,7 @@ namespace Test.Connection
     public partial class Host : Form
     {
         string lobbyName;
+        public int lobbyId = 0;
         public int id;
         readonly bool teamOk;   // false -> window closes itself as soon as it loads
 
@@ -21,6 +22,7 @@ namespace Test.Connection
 
         public Host()
         {
+            lobbyId++;
             InitializeComponent();
             teamOk = TeamValidator.CheckSavedTeam(null, "host a lobby");
             lobbyName = teamOk ? ShowInputDialog("Enter Lobby Name:", "Lobby") : "";
@@ -82,7 +84,7 @@ namespace Test.Connection
             // Re-check: the team may have been edited in the Team Builder since this window opened.
             if (!TeamValidator.CheckSavedTeam(this, "start the battle")) return;
 
-            HostBattle hostBattleWindow = new HostBattle(Session, false, 1);
+            HostBattle hostBattleWindow = new HostBattle(Session, false, lobbyId);
             //Session.StartHostListener();
         }
     }

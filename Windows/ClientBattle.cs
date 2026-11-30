@@ -22,8 +22,12 @@ namespace Test.Windows
 
             InitializeComponent();
             this.session = session;
+
+            teamLoad();
+            SendClient("");
             session.OnMessageReceived += Session_OnMessageReceived;
             FormClosed += (_, _) => session.OnMessageReceived -= Session_OnMessageReceived;
+            
         }
 
         private void Session_OnMessageReceived(string message)
@@ -63,6 +67,18 @@ namespace Test.Windows
         {
             string json = JsonSerializer.Serialize(player);
             await session.BroadcastAsync($"PLAYER|{json}");
+        }
+        void teamLoad()
+        {
+            if (TeamLoader.TryLoad(out var team))
+            {
+                player.currentTeam = team;            // may warn about null, since out is Team?; use team! to silence it
+                player.currentMon = team!.party[0];  // lead Pokémon, so the engine has something to fight with
+            }
+            else
+            {
+                // no saved team, or it failed validation (TryLoad returns false instead of throwing)
+            }
         }
 
         // Receiving

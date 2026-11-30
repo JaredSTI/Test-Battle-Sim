@@ -13,7 +13,7 @@ namespace Test.Windows
     public partial class HostBattle : Form
     {
         public NetworkSession Session => session ?? throw new InvalidOperationException("Session is not initialized.");
-        public List<PlyerClient> Players;
+        public List<PlyerClient>? Players;
         public BattleEngine Engine = new BattleEngine();
         PlyerClient player = new PlyerClient();
 
@@ -23,6 +23,9 @@ namespace Test.Windows
         {
             InitializeComponent();
             player.LobbyId = lobbyId;
+            teamLoad();
+            Players?.Add(player);
+            
         }
 
         public HostBattle(NetworkSession session)
@@ -63,7 +66,8 @@ namespace Test.Windows
             if (type == "PLAYER")
             {
                 PlyerClient? p = JsonSerializer.Deserialize<PlyerClient>(payload);
-                Players.Add(p);
+                p.LobbyId = player.LobbyId;
+                Players?.Add(p);
             }
         }
         private void startBtn_Click(object sender, EventArgs e)
@@ -84,6 +88,18 @@ namespace Test.Windows
         private void compileActionsBtn_Click(object sender, EventArgs e)
         {
             
+        }
+        void teamLoad()
+        {
+            if (TeamLoader.TryLoad(out var team))
+            {
+                player.currentTeam = team;            // may warn about null, since out is Team?; use team! to silence it
+                player.currentMon = team!.party[0];  // lead Pokémon, so the engine has something to fight with
+            }
+            else
+            {
+                // no saved team, or it failed validation (TryLoad returns false instead of throwing)
+            }
         }
     }
 }
