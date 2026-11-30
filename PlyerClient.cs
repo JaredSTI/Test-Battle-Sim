@@ -42,10 +42,7 @@ namespace Test
 
         }
     }
-    public sealed class ActionType
-    {
-        
-    }
+    public enum ActionType { Move, Switch, Forfeit }
 
 
 

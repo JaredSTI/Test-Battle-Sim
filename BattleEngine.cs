@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Diagnostics;
 using System.Security.Policy;
 using System.Text;
@@ -28,237 +29,278 @@ namespace Test
 
     public class BattleEngine
     {
-        public List<PlyerClient> Players;
-        
+        // Every connected client, across all lobbies. A battle is 1v1: the first two clients sharing a LobbyId fight each other.
+        public List<PlyerClient> Players { get; } = new();
+
         public void playerData(List<PlyerClient> data)
         {
+            if (data == null) return;
+
             foreach (var player in data)
             {
-                Players.Add(player);
-                Players.Sort((p1, p2) => p1.PlayerId.CompareTo(p2.PlayerId));
+                if (player != null && !Players.Contains(player))
+                    Players.Add(player);
             }
-            Players.Sort((p1, p2) => p1.PlayerId.CompareTo(p2.PlayerId));
+
+            // Every client gets a unique PlayerId (>0). Ids already set are kept; missing/duplicate ones are filled in.
+            var used = new HashSet<int>();
+            foreach (var p in Players)
+            {
+                if (p.PlayerId <= 0 || !used.Add(p.PlayerId)) p.PlayerId = 0;
+            }
+            int next = 1;
+            foreach (var p in Players)
+            {
+                if (p.PlayerId != 0) continue;
+                while (used.Contains(next)) next++;
+                p.PlayerId = next;
+                used.Add(next);
+            }
+
+            // Lowest PlayerId = Player1, next = Player2
+            Players.Sort((a, c) => a.PlayerId.CompareTo(c.PlayerId));
         }
+
+        public PlyerClient GetPlayer(int playerId) => Players.FirstOrDefault(p => p.PlayerId == playerId);
+
+        /// <summary>Runs one full turn for the lobby with this LobbyId.</summary>
+        public void RunTurn(int lobbyId, Field field) => BattleLoop(field, Players, lobbyId);
+
+        /// <summary>True when the lobby's battle is over (or it doesn't have two clients). winner is null on a draw.</summary>
+       /* public bool IsLobbyOver(int lobbyId, out PlyerClient winner)
+        {
+            var lobby = GetLobby(Players, lobbyId);
+            winner = null;
+            return lobby.Count < 2 || IsBattleOver(lobby[0], lobby[1], out winner);
+        }*/
+
+        /// <summary>Drops every client of a finished lobby.</summary>
+        public void RemoveLobby(int lobbyId) => Players.RemoveAll(c => c.LobbyId == lobbyId);
+
         //Field field = new Field();
         public static void BattleStart(Field currentField)
         {
-           
+
         }
-        public static void BattleLoop(Field currentField, PlyerClient side1, PlyerClient side2)
+
+        // One round for one lobby; call again after both clients have submitted their next action / forced replacement.
+        public static void BattleLoop(Field currentField, List<PlyerClient> clients, int lobbyId)
         {
-            //switchIn();
-            //entryHazards();
-            //abilityCheck();
-            //turnFirst();
-            //beforeMove(turnfirst(), turnLast());
-            //tryMove(turnfirst(), turnLast()); If pokemon can even do it or other conditions;
-            //prepareMove(turnfirst(), turnLast()); for multi-turn moves, charging, etc.
-            //tryMove(turnfirst(), turnLast()); accuracy/Protect/immunities
-            //CalculateDamage(turnfirst(), turnLast()); damage calculation
-            //AfterMove(turnfirst(), turnLast()); status effects, recoil, etc.
-            //AfterMoveSecondary(turnfirst(), turnLast()); secondary effects, abilities, etc.
-            //beforeMove(turnLast(), turnFirst());
-            //tryMove(turnLast(), turnFirst()); If pokemon can even do it or other conditions;
-            //prepareMove(turnLast(), turnFirst()); for multi-turn moves, charging, etc.
-            //tryMove(turnLast(), turnFirst()); accuracy/Protect/immunities
-            //CalculateDamage(turnLast(), turnFirst()); damage calculation
-            //AfterMove(turnLast(), turnFirst()); status effects, recoil, etc.
-            //AfterMoveSecondary(turnLast(), turnFirst()); secondary effects, abilities, etc.
+            //var lobby = GetLobby(clients, lobbyId);
+            //if (lobby.Count == 2) ExecuteTurn(lobby[0], lobby[1], currentField);
+        }
 
-            /*Random rng = new Random();
-            var context = new DamageContext
-            {
-                IsCritical = rng.Next(16) == 0, // Gen 3-5 standard 1/16 crit rate
-                ReflectUp = defender.ReflectTurns > 0,
-                LightScreenUp = defender.LightScreenTurns > 0,
-                Weather = Field.Weather,
-                FlashFireActive = attacker.currentMon.FlashFireActive,
-                ChargeActive = attacker.currentMon.ChargeActive,
-                Rng = rng
-            };*/
-
-            /*
-        public static void ExecuteTurn(List<PlyrClient> clients, Field currentField)
+        // ------------------------------------------------------------------
+        //  Turn resolution (1v1)
+        // ------------------------------------------------------------------
+        public static void ExecuteTurn(PlyerClient p1, PlyerClient p2, Field currentField)
         {
-            //var clients = new List<PlyerClient> { side1, side2 };
-            var switchActions = clients
-            .Where(c => c.selectedActionType == selectedActionType.Switch)
-            .OrderByDescending(c => c.currentMon.Speed) // Faster switches resolve first
-            .ToList();
+            if (p1 == null || p2 == null) return;
+            if (p1.PlayerId <= 0 || p1.PlayerId == p2.PlayerId) { p1.PlayerId = 1; p2.PlayerId = 2; } // called without playerData
 
-            // 1. Pre-Turn Phase: Handle all switches first
-            var switchActions = clients
-                .Where(c => IsSwitchAction(c))
-                .OrderByDescending(c => c.currentMon.Speed) // Faster switches resolve first
-                .ToList();
+            // 0. Forfeit ends that client's battle immediately.
+            if (p1.Type == ActionType.Forfeit) p1.teamFainted = true;
+            if (p2.Type == ActionType.Forfeit) p2.teamFainted = true;
+            if (IsBattleOver(p1, p2, out _)) return;
 
-            foreach (var client in switchActions)
+            // 1. Pre-Turn Phase: switches, faster client first (random on speed tie)
+            foreach (var client in SpeedOrder(p1, p2).Where(IsSwitchAction))
             {
-                switchIn(client);
+                var foe = Opponent(client, p1, p2);
+                if (!switchIn(client)) continue;   // illegal slot / fainted target: switch is ignored
                 EntryHazards(client);
-                AbilityCheck(side1, side2); // e.g., Intimidate, Drizzle
+                AbilityCheck(client, foe);         // e.g., Intimidate, Drizzle
             }
 
-            // 2. Turn Order Calculation: Sort remaining active attackers
-            // Re-evaluate speed dynamically in case Paralysis, etc. changed it
-            var turnOrder = clients
-                .Where(c => IsMoveAction(c) && c.currentMove != null && !c.currentMon.IsFainted)
-                .OrderByDescending(c => c.currentMove.Priority)
-                .ThenByDescending(c => GetEffectiveSpeed(c))
-                .ThenBy(_ => Random.Shared.Next()) // Speed tie breaker
-                .ToList();
-
-            // 3. Execution Phase: one loop over the attackers
-            foreach (var attackerClient in turnOrder)
+            // 2. Execution phase: priority, then speed (after switches), then random
+            foreach (var attacker in GetTurnOrder(p1, p2))
             {
-                var attacker = attackerClient.currentMon;
+                var defender = Opponent(attacker, p1, p2);
 
-                // Skip if fainted earlier in this same turn
-                if (attacker.IsFainted) continue;
+                // Gen III: if a client fainted earlier this turn, it gets no move
+                // and a faint on the other side means this move simply never happens.
+                if (!CanAct(attacker) || !CanAct(defender)) continue;
 
-                // Resolve targets (single target, spread moves, redirection like Follow Me)
-                var targets = ResolveTargets(attackerClient, clients);
+                ExecuteMovePipeline(attacker, defender, currentField);
 
-                ExecuteMovePipeline(attacker, targets, attackerClient.currentMove);
+                UpdateFaintState(p1);
+                UpdateFaintState(p2);
+
+                // Last Pokemon down: the battle ends right now, no end-of-turn effects.
+                if (IsBattleOver(p1, p2, out _)) return;
             }
 
-            // 4. End-of-Turn Phase (Weather, Leftovers, Burn/Poison damage)
-            ResolveEndOfTurnEffects(side1, side2, currentField);
+            // 3. End-of-Turn Phase (Weather, Leftovers, Burn/Poison damage)
+            ResolveEndOfTurnEffects(p1, p2, currentField);
+            UpdateFaintState(p1);
+            UpdateFaintState(p2);
+        }
+
+        // ---- Battle state helpers ----
+
+        // Decided by PlayerId, not by object reference.
+        private static PlyerClient Opponent(PlyerClient c, PlyerClient p1, PlyerClient p2) =>
+            c.PlayerId == p1.PlayerId ? p2 : p1;
+
+        /// <summary>Client hasn't been eliminated (still has a Pokemon able to fight, or at least reserves).</summary>
+        private static bool InBattle(PlyerClient c) => c != null && !c.teamFainted;
+
+        /// <summary>Client has an active Pokemon that can act right now.</summary>
+        private static bool CanAct(PlyerClient c) => InBattle(c) && c.currentMon != null && !c.currentMon.IsFainted;
+
+        /// <summary>True when either client is out. winner is null on a draw (both out).</summary>
+        public static bool IsBattleOver(PlyerClient p1, PlyerClient p2, out PlyerClient winner)
+        {
+            bool a = InBattle(p1), b = InBattle(p2);
+            winner = a && !b ? p1 : (!a && b ? p2 : null);
+            return !(a && b);
+        }
+
+        private static void UpdateFaintState(PlyerClient c)
+        {
+            if (c?.currentMon == null || !c.currentMon.IsFainted) return;
+
+            c.currentMonFainted = true;
+            var party = c.currentTeam?.party;
+            bool hasReserve = party != null && party.Any(p => p != null && !p.IsFainted);
+            if (!hasReserve) c.teamFainted = true;
+        }
+
+        private static bool IsSwitchAction(PlyerClient client) =>
+            InBattle(client) && client.Type == ActionType.Switch;
+
+        private static bool IsMoveAction(PlyerClient client) =>
+            InBattle(client) && client.Type == ActionType.Move;
+
+        private static IEnumerable<PlyerClient> SpeedOrder(PlyerClient p1, PlyerClient p2)
+        {
+            return new[] { p1, p2 }
+                .Select(c => (client: c, speed: GetEffectiveSpeed(c), tie: Random.Shared.Next()))
+                .OrderByDescending(x => x.speed)
+                .ThenBy(x => x.tie)               // 50/50 on a speed tie
+                .Select(x => x.client)
+                .ToList();
+        }
+
+        private static List<PlyerClient> GetTurnOrder(PlyerClient p1, PlyerClient p2)
+        {
+            return new[] { p1, p2 }
+                .Where(c => IsMoveAction(c) && c.currentMove != null && CanAct(c))
+                .Select(c => (client: c,
+                              priority: c.currentMove.Priority,
+                              speed: GetEffectiveSpeed(c),
+                              tie: Random.Shared.Next()))
+                .OrderByDescending(x => x.priority)
+                .ThenByDescending(x => x.speed)
+                .ThenBy(x => x.tie)               // 50/50 on a speed tie
+                .Select(x => x.client)
+                .ToList();
+        }
+
+        private static int GetEffectiveSpeed(PlyerClient client)
+        {
+            int speed = client.currentMon?.Speed ?? 0;
+            if (client.IsParalyzed) speed /= 4;   // Gen III: paralysis quarters Speed (halved only from Gen VII)
+            return speed;                          // TODO: speed stages, Choice Scarf-like items, abilities
+        }
+
+        private static bool IsSelfDestructLike(Move move) =>
+            move.Name != null &&
+            (move.Name.Equals("Explosion", StringComparison.OrdinalIgnoreCase) ||
+             move.Name.Equals("Selfdestruct", StringComparison.OrdinalIgnoreCase));
+
+        // ---- Move execution ----
+
+        private static void ExecuteMovePipeline(PlyerClient attackerClient, PlyerClient defenderClient, Field currentField)
+        {
+            var attacker = attackerClient.currentMon;
+            var defender = defenderClient.currentMon;
+            var move = attackerClient.currentMove;
+            if (attacker == null || defender == null || move == null) return;
+
+            // TODO: beforeMove, tryMove (paralysis/sleep/flinch), prepareMove (charging), accuracy/Protect,
+            //       AfterMove (status, recoil), AfterMoveSecondary (secondary effects, abilities)
+
+            if (move.Power > 0)
+            {
+                var rng = attackerClient.Rng ?? Random.Shared;
+                var ctx = new DamageContext
+                {
+                    IsCritical = rng.Next(16) == 0,                 // Gen 3 standard 1/16 crit rate
+                    ReflectUp = defenderClient.ReflectUp,           // screens belong to the DEFENDER's side
+                    LightScreenUp = defenderClient.LightScreenUp,
+                    IsDoubleBattle = false,
+                    HitsMultipleTargets = false,
+                    Weather = currentField != null && currentField.isWeather ? currentField.Weather ?? "" : "",
+                    FlashFireActive = attackerClient.FlashFireActive,
+                    ChargeActive = attackerClient.ChargeActive,
+                    IsSelfDestructLike = IsSelfDestructLike(move),
+                    Rng = rng,
+                    FixedRoll = attackerClient.FixedRoll
+                };
+
+                int damage = CalculateDamage(attacker, defender, move, ctx);
+                defender.CurrentHP = Math.Max(0, defender.CurrentHP - damage);
+            }
+
+            // Explosion / Selfdestruct: the user faints even if the target was immune
+            if (IsSelfDestructLike(move)) attacker.CurrentHP = 0;
+        }
+
+        private static void ResolveEndOfTurnEffects(PlyerClient p1, PlyerClient p2, Field currentField)
+        {
+            Weather(p1, p2, currentField);
+            // TODO: Leftovers, burn/poison damage (faster client first)
         }
 
         // ---- Placeholders used by ExecuteTurn ----
-
-        private static bool IsSwitchAction(PlyerClient client)
-        {
-            return false; // TODO: check client.Type once ActionType has values
-        }
-
-        private static bool IsMoveAction(PlyerClient client)
-        {
-            return true; // TODO: check client.Type once ActionType has values
-        }
 
         private static void EntryHazards(PlyerClient client)
         {
             // TODO: Spikes damage on switch-in
         }
 
-        private static int GetEffectiveSpeed(PlyerClient client)
-        {
-            return client.currentMon.Speed; // TODO: speed stages, paralysis, abilities
-        }
-
-        private static List<Pkmon> ResolveTargets(PlyerClient attackerClient, List<PlyerClient> clients)
-        {
-            // TODO: handle move targeting; for now, every other active Pokemon
-            return clients
-                .Where(c => c != attackerClient && !c.currentMon.IsFainted)
-                .Select(c => c.currentMon)
-                .ToList();
-        }
-
-        private static void ExecuteMovePipeline(Pkmon attacker, List<Pkmon> targets, Move move)
-        {
-            // TODO: beforeMove, tryMove, prepareMove, CalculateDamage,
-            //       AfterMove, AfterMoveSecondary
-        }
-        
-        private static void ResolveEndOfTurnEffects(PlyerClient side1, PlyerClient side2, Field currentField)
-        {
-            Weather(side1, side2, currentField);
-            // TODO: Leftovers, burn/poison damage
-        }*/
-        }
-        public static void PreSwitch(PlyerClient side1, PlyerClient side2, Field currentField)
+        public static void PreSwitch(PlyerClient p1, PlyerClient p2, Field currentField)
         {
             //Happens before the switch, like for pursuit
         }
-        public static void Weather(PlyerClient side1, PlyerClient side2, Field currentField)
+        public static void Weather(PlyerClient p1, PlyerClient p2, Field currentField)
         {
-            bool weatherActive = currentField.isWeather;
-            
-            if (weatherActive)
+            if (currentField != null && currentField.isWeather)
             {
                 currentField.WeatherDamage(currentField.isWeather, currentField.Weather);
             }
-            else
-            {
+        }
+        public static void AbilityCheck(PlyerClient switchedIn, PlyerClient foe)
+        {
+            //check for abilities that affect the battle (Intimidate, Drizzle, ...)
+        }
 
-            }
-        }
-        public static void AbilityCheck(PlyerClient side1, PlyerClient side2)
+        /// <summary>Swaps the client's active Pokemon for party slot client.TargetIndex. Returns false if illegal.</summary>
+        public static bool switchIn(PlyerClient client)
         {
-            //check for abilities that affect the battle
-        }
-        public static void switchIn(PlyerClient client)
-        {
+            var party = client.currentTeam?.party;
+            int slot = client.TargetIndex;
+            if (party == null || slot < 0 || slot >= party.Length) return false;
+
+            var incoming = party[slot];
+            if (incoming == null || incoming.IsFainted || incoming == client.currentMon) return false;
+
+            ResetStages(client.currentMon);   // stat stages are lost when a Pokemon leaves the field
+            client.currentMon = incoming;
+            client.currentMonFainted = false;
             //client.switchInPosition = new Point(100, 100); // TODO: Set actual position
+            return true;
         }
         public static void switchOut(Field currentField)
         {
 
         }
 
-
-        public static PlyerClient turnFirst(PlyerClient side1, PlyerClient side2)
+        private static void ResetStages(Pkmon mon)
         {
-            Random rng = new Random();
-
-            if (side1.currentMove.Priority > 0 || side2.currentMove.Priority > 0)
-            {
-                if (side1.currentMove.Priority > side2.currentMove.Priority)
-                {
-                    return side1;
-                }
-                else if (side2.currentMove.Priority > side1.currentMove.Priority)
-                {
-                    return side2;
-                }
-                else
-                {
-                    return null;
-                }
-                
-            }
-            else
-            {
-                if (side1.currentMon.Speed > side2.currentMon.Speed)
-                {
-                    return side1;
-                }
-                else if (side2.currentMon.Speed > side1.currentMon.Speed)
-                {
-                    return side2;
-                }
-                else if (side2.currentMon.Speed == side1.currentMon.Speed)
-                {
-                    int speedTie = rng.Next(0, 2);
-                    if (speedTie == 0)
-                    {
-                        return side1;
-                    }
-                    else if (speedTie == 1)
-                    {
-                        return side2;
-                    }
-
-                }
-                
-            }
-            return null;
-        }
-        //move initiator
-        public static PlyerClient turnSecond(PlyerClient sidelast)
-        {
-            return sidelast;
-        }
-        private static void side1MoveFirst(PlyerClient side1, PlyerClient side2, DamageContext context)
-        {
-            CalculateDamage(side1.currentMon, side2.currentMon, side1.currentMove, context);
-        }
-        private static void side2MoveFirst(PlyerClient side1, PlyerClient side2, DamageContext context)
-        {
-            CalculateDamage(side2.currentMon, side1.currentMon, side2.currentMove, context);
+            if (mon == null) return;
+            mon.AtkStage = mon.DefStage = mon.SpAStage = mon.SpDStage = mon.EvasionStage = 0;
         }
 
         // Gen III: category is decided by the move's TYPE, not per-move.

@@ -27,7 +27,7 @@ namespace Test
         // pokemon.db has no Items table, so this stays a code list. Add more as you like.
         internal static readonly string[] Items =
         {
-            "", "Leftovers", "Choice Band", "Choice Specs", "Choice Scarf", "Life Orb", "Focus Sash",
+            "", "Leftovers", "Choice Band", "Lum Berry", "Choice Scarf", "Life Orb", "Focus Sash",
             "Sitrus Berry", "Lum Berry", "Shell Bell", "Scope Lens", "Quick Claw", "Light Ball", "Soul Dew"
         };
 
@@ -92,7 +92,7 @@ namespace Test
                     TabIndex = ev.TabIndex + 50
                 };
                 iv.ValueChanged += Field_Changed;
-                ev.Parent!.Controls.Add(iv);
+                //ev.Parent!.Controls.Add(iv);
                 ivBoxes[i] = iv;
             }
             var header = new Label { Text = "IVs", AutoSize = true, Location = new Point(evBoxes[0].Right + 8, evBoxes[0].Top - 18) };
@@ -100,7 +100,7 @@ namespace Test
 
             var customise = new Button
             {
-                Text = "IVs HEER",
+                Text = "IVs Herre",
                 AutoSize = true,
                 Location = new Point(ivBoxes[0].Left + 200, ivBoxes[5].Bottom - 100)
             };
