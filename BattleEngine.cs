@@ -83,6 +83,48 @@ namespace Test
 
         }
 
+        // ------------------------------------------------------------------
+        //  Animation events
+        //  The engine decides WHEN something animates; the windows only play what it reports.
+        //  Emit() queues an event, the host calls DrainEvents() after BattleStart / ExecuteTurn and sends them
+        //  to both windows in order. Each event carries a snapshot of the Pokemon right after it happened.
+        // ------------------------------------------------------------------
+        private static readonly List<BattleEvent> pendingEvents = new();
+
+        /// <summary>Returns everything the engine queued since the last call, in order, and clears the queue.</summary>
+        public static List<BattleEvent> DrainEvents()
+        {
+            var list = new List<BattleEvent>(pendingEvents);
+            pendingEvents.Clear();
+            return list;
+        }
+
+        private static void Emit(BattleEventType type, PlyerClient who, int amount = 0, string text = "", bool heavy = false)
+        {
+            pendingEvents.Add(new BattleEvent
+            {
+                Type = type,
+                PlayerId = who.PlayerId,
+                Amount = amount,
+                Heavy = heavy,
+                Text = text,
+                Mon = who.currentMon != null ? MonView.From(who.currentMon) : new MonView(),
+            });
+        }
+
+        /// <summary>Both leads enter the field (faster one first). Call once, after playerData has given out PlayerIds.</summary>
+        public static void BattleStart(PlyerClient p1, PlyerClient p2, Field currentField)
+        {
+            pendingEvents.Clear();
+            if (p1?.currentMon == null || p2?.currentMon == null) return;
+
+            foreach (var client in SpeedOrder(p1, p2))
+            {
+                Emit(BattleEventType.SwitchIn, client, text: $"{client.currentMon.Name} entered the battle!");
+                AbilityCheck(client, Opponent(client, p1, p2));   // e.g., Intimidate, Drizzle
+            }
+        }
+
         // One round for one lobby; call again after both clients have submitted their next action / forced replacement.
         public static void BattleLoop(Field currentField, List<PlyerClient> clients, int lobbyId)
         {
@@ -160,6 +202,7 @@ namespace Test
         {
             if (c?.currentMon == null || !c.currentMon.IsFainted) return;
 
+            if (!c.currentMonFainted) Emit(BattleEventType.Faint, c, text: $"{c.currentMon.Name} fainted!");   // only once per Pokemon
             c.currentMonFainted = true;
             var party = c.currentTeam?.party;
             bool hasReserve = party != null && party.Any(p => p != null && !p.IsFainted);
@@ -218,6 +261,8 @@ namespace Test
             var move = attackerClient.currentMove;
             if (attacker == null || defender == null || move == null) return;
 
+            Emit(BattleEventType.MoveUsed, attackerClient, text: $"{attacker.Name} used {move.Name}!");
+
             // TODO: beforeMove, tryMove (paralysis/sleep/flinch), prepareMove (charging), accuracy/Protect,
             //       AfterMove (status, recoil), AfterMoveSecondary (secondary effects, abilities)
 
@@ -240,7 +285,12 @@ namespace Test
                 };
 
                 int damage = CalculateDamage(attacker, defender, move, ctx);
+                int hpBefore = defender.CurrentHP;
                 defender.CurrentHP = Math.Max(0, defender.CurrentHP - damage);
+
+                // "heavy" = took a quarter of its max HP or more in one hit (picks the big impact animation)
+                int dealt = hpBefore - defender.CurrentHP;
+                if (dealt > 0) Emit(BattleEventType.Damage, defenderClient, dealt, heavy: dealt * 4 >= defender.MaxHP);
             }
 
             // Explosion / Selfdestruct: the user faints even if the target was immune
@@ -286,9 +336,14 @@ namespace Test
             var incoming = party[slot];
             if (incoming == null || incoming.IsFainted || incoming == client.currentMon) return false;
 
+            // a fainted Pokemon already left the field (its Faint event played), so only recall a live one
+            if (client.currentMon != null && !client.currentMon.IsFainted)
+                Emit(BattleEventType.SwitchOut, client, text: $"{client.currentMon.Name} was withdrawn!");
+
             ResetStages(client.currentMon);   // stat stages are lost when a Pokemon leaves the field
             client.currentMon = incoming;
             client.currentMonFainted = false;
+            Emit(BattleEventType.SwitchIn, client, text: $"{incoming.Name} was sent out!");
             //client.switchInPosition = new Point(100, 100); // TODO: Set actual position
             return true;
         }

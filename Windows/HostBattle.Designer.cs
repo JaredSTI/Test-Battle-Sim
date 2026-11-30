@@ -29,17 +29,20 @@
         private void InitializeComponent()
         {
             gradientPanel2 = new GradientPanel();
-            gradientPanel1 = new GradientPanel();
-            panelEnemy = new GradientPanel();
-            picEnemyType = new PixelPictureBox();
-            lblEnemyHP = new Label();
-            hpEnemy = new ProgressBar();
-            lblEnemyName = new Label();
+            StartBtn = new Button();
+            picOwnSprite = new PictureBox();
             panelPlayer = new GradientPanel();
             picPlayerType = new PixelPictureBox();
             lblPlayerHp = new Label();
             hpPlayer = new ProgressBar();
             lblPlayerName = new Label();
+            gradientPanel1 = new GradientPanel();
+            picEnemySprite = new PictureBox();
+            panelEnemy = new GradientPanel();
+            picEnemyType = new PixelPictureBox();
+            lblEnemyHP = new Label();
+            hpEnemy = new ProgressBar();
+            lblEnemyName = new Label();
             panel1 = new Panel();
             btnSwap = new Button();
             btnFourthAttack = new Button();
@@ -48,37 +51,125 @@
             btnSecondAttack = new Button();
             btnFirstAttack = new Button();
             rtxtDialogue = new RichTextBox();
-            pictureBox1 = new PictureBox();
+            ownBallSprite = new PictureBox();
+            enemyBallSprite = new PictureBox();
             gradientPanel2.SuspendLayout();
-            gradientPanel1.SuspendLayout();
-            panelEnemy.SuspendLayout();
-            ((System.ComponentModel.ISupportInitialize)picEnemyType).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)picOwnSprite).BeginInit();
             panelPlayer.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)picPlayerType).BeginInit();
+            gradientPanel1.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)picEnemySprite).BeginInit();
+            panelEnemy.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)picEnemyType).BeginInit();
             panel1.SuspendLayout();
-            ((System.ComponentModel.ISupportInitialize)pictureBox1).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)ownBallSprite).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)enemyBallSprite).BeginInit();
             SuspendLayout();
             // 
             // gradientPanel2
             // 
             gradientPanel2.ColorBottom = Color.FromArgb(160, 90, 48);
             gradientPanel2.ColorTop = Color.FromArgb(196, 122, 74);
-            gradientPanel2.Controls.Add(pictureBox1);
+            gradientPanel2.Controls.Add(StartBtn);
+            gradientPanel2.Controls.Add(picOwnSprite);
+            gradientPanel2.Controls.Add(panelPlayer);
             gradientPanel2.Location = new Point(1, 219);
             gradientPanel2.Name = "gradientPanel2";
             gradientPanel2.Size = new Size(898, 164);
             gradientPanel2.TabIndex = 7;
             // 
+            // StartBtn
+            // 
+            StartBtn.Font = new Font("F1 2021 Display Regular 2", 35.9999962F, FontStyle.Bold, GraphicsUnit.Point, 0);
+            StartBtn.Location = new Point(367, 22);
+            StartBtn.Name = "StartBtn";
+            StartBtn.Size = new Size(213, 135);
+            StartBtn.TabIndex = 2;
+            StartBtn.Text = "START";
+            StartBtn.UseVisualStyleBackColor = true;
+            StartBtn.Click += startBtn_Click;
+            // 
+            // picOwnSprite
+            // 
+            picOwnSprite.Location = new Point(107, 4);
+            picOwnSprite.Name = "picOwnSprite";
+            picOwnSprite.Size = new Size(193, 153);
+            picOwnSprite.TabIndex = 0;
+            picOwnSprite.TabStop = false;
+            // 
+            // panelPlayer
+            // 
+            panelPlayer.BackColor = Color.FromArgb(255, 249, 245);
+            panelPlayer.ColorBottom = Color.Empty;
+            panelPlayer.ColorTop = Color.Empty;
+            panelPlayer.Controls.Add(picPlayerType);
+            panelPlayer.Controls.Add(lblPlayerHp);
+            panelPlayer.Controls.Add(hpPlayer);
+            panelPlayer.Controls.Add(lblPlayerName);
+            panelPlayer.CornerRadius = 15;
+            panelPlayer.Location = new Point(392, 43);
+            panelPlayer.Name = "panelPlayer";
+            panelPlayer.Size = new Size(353, 80);
+            panelPlayer.TabIndex = 1;
+            panelPlayer.Paint += panelPlayer_Paint;
+            // 
+            // picPlayerType
+            // 
+            picPlayerType.Image = Properties.Resources.Fire;
+            picPlayerType.Location = new Point(301, 16);
+            picPlayerType.Name = "picPlayerType";
+            picPlayerType.Size = new Size(34, 15);
+            picPlayerType.TabIndex = 3;
+            picPlayerType.TabStop = false;
+            // 
+            // lblPlayerHp
+            // 
+            lblPlayerHp.AutoSize = true;
+            lblPlayerHp.Location = new Point(281, 60);
+            lblPlayerHp.Name = "lblPlayerHp";
+            lblPlayerHp.Size = new Size(54, 15);
+            lblPlayerHp.TabIndex = 2;
+            lblPlayerHp.Text = "100 / 100";
+            // 
+            // hpPlayer
+            // 
+            hpPlayer.BackColor = Color.FromArgb(56, 168, 73);
+            hpPlayer.ForeColor = SystemColors.ControlLight;
+            hpPlayer.Location = new Point(16, 34);
+            hpPlayer.Name = "hpPlayer";
+            hpPlayer.Size = new Size(319, 23);
+            hpPlayer.TabIndex = 0;
+            // 
+            // lblPlayerName
+            // 
+            lblPlayerName.AutoSize = true;
+            lblPlayerName.Font = new Font("Segoe UI", 12F, FontStyle.Bold, GraphicsUnit.Point, 0);
+            lblPlayerName.Location = new Point(16, 10);
+            lblPlayerName.Name = "lblPlayerName";
+            lblPlayerName.Size = new Size(127, 21);
+            lblPlayerName.TabIndex = 1;
+            lblPlayerName.Text = "NameAndLevel";
+            // 
             // gradientPanel1
             // 
             gradientPanel1.ColorBottom = Color.FromArgb(255, 229, 192);
             gradientPanel1.ColorTop = Color.FromArgb(253, 181, 160);
+            gradientPanel1.Controls.Add(enemyBallSprite);
+            gradientPanel1.Controls.Add(ownBallSprite);
+            gradientPanel1.Controls.Add(picEnemySprite);
             gradientPanel1.Controls.Add(panelEnemy);
-            gradientPanel1.Controls.Add(panelPlayer);
             gradientPanel1.Location = new Point(1, -2);
             gradientPanel1.Name = "gradientPanel1";
             gradientPanel1.Size = new Size(898, 225);
             gradientPanel1.TabIndex = 6;
+            // 
+            // picEnemySprite
+            // 
+            picEnemySprite.Location = new Point(598, 55);
+            picEnemySprite.Name = "picEnemySprite";
+            picEnemySprite.Size = new Size(193, 153);
+            picEnemySprite.TabIndex = 2;
+            picEnemySprite.TabStop = false;
             // 
             // panelEnemy
             // 
@@ -90,7 +181,7 @@
             panelEnemy.Controls.Add(hpEnemy);
             panelEnemy.Controls.Add(lblEnemyName);
             panelEnemy.CornerRadius = 15;
-            panelEnemy.Location = new Point(534, 13);
+            panelEnemy.Location = new Point(171, 39);
             panelEnemy.Name = "panelEnemy";
             panelEnemy.Size = new Size(353, 80);
             panelEnemy.TabIndex = 4;
@@ -131,58 +222,6 @@
             lblEnemyName.Size = new Size(127, 21);
             lblEnemyName.TabIndex = 1;
             lblEnemyName.Text = "NameAndLevel";
-            // 
-            // panelPlayer
-            // 
-            panelPlayer.BackColor = Color.FromArgb(255, 249, 245);
-            panelPlayer.ColorBottom = Color.Empty;
-            panelPlayer.ColorTop = Color.Empty;
-            panelPlayer.Controls.Add(picPlayerType);
-            panelPlayer.Controls.Add(lblPlayerHp);
-            panelPlayer.Controls.Add(hpPlayer);
-            panelPlayer.Controls.Add(lblPlayerName);
-            panelPlayer.CornerRadius = 15;
-            panelPlayer.Location = new Point(11, 13);
-            panelPlayer.Name = "panelPlayer";
-            panelPlayer.Size = new Size(353, 80);
-            panelPlayer.TabIndex = 1;
-            // 
-            // picPlayerType
-            // 
-            picPlayerType.Image = Properties.Resources.Fire;
-            picPlayerType.Location = new Point(301, 16);
-            picPlayerType.Name = "picPlayerType";
-            picPlayerType.Size = new Size(34, 15);
-            picPlayerType.TabIndex = 3;
-            picPlayerType.TabStop = false;
-            // 
-            // lblPlayerHp
-            // 
-            lblPlayerHp.AutoSize = true;
-            lblPlayerHp.Location = new Point(281, 60);
-            lblPlayerHp.Name = "lblPlayerHp";
-            lblPlayerHp.Size = new Size(54, 15);
-            lblPlayerHp.TabIndex = 2;
-            lblPlayerHp.Text = "100 / 100";
-            // 
-            // hpPlayer
-            // 
-            hpPlayer.BackColor = Color.FromArgb(56, 168, 73);
-            hpPlayer.ForeColor = SystemColors.ControlLight;
-            hpPlayer.Location = new Point(16, 34);
-            hpPlayer.Name = "hpPlayer";
-            hpPlayer.Size = new Size(319, 23);
-            hpPlayer.TabIndex = 0;
-            // 
-            // lblPlayerName
-            // 
-            lblPlayerName.AutoSize = true;
-            lblPlayerName.Font = new Font("Segoe UI", 12F, FontStyle.Bold, GraphicsUnit.Point, 0);
-            lblPlayerName.Location = new Point(16, 10);
-            lblPlayerName.Name = "lblPlayerName";
-            lblPlayerName.Size = new Size(127, 21);
-            lblPlayerName.TabIndex = 1;
-            lblPlayerName.Text = "NameAndLevel";
             // 
             // panel1
             // 
@@ -255,6 +294,7 @@
             btnFirstAttack.Size = new Size(191, 67);
             btnFirstAttack.TabIndex = 1;
             btnFirstAttack.UseVisualStyleBackColor = true;
+            btnFirstAttack.Click += btnFirstAttack_Click;
             // 
             // rtxtDialogue
             // 
@@ -268,13 +308,21 @@
             rtxtDialogue.TabIndex = 1;
             rtxtDialogue.Text = " Dialogue box goes here";
             // 
-            // pictureBox1
+            // ownBallSprite
             // 
-            pictureBox1.Location = new Point(43, 3);
-            pictureBox1.Name = "pictureBox1";
-            pictureBox1.Size = new Size(204, 146);
-            pictureBox1.TabIndex = 0;
-            pictureBox1.TabStop = false;
+            ownBallSprite.Location = new Point(832, 29);
+            ownBallSprite.Name = "ownBallSprite";
+            ownBallSprite.Size = new Size(24, 25);
+            ownBallSprite.TabIndex = 5;
+            ownBallSprite.TabStop = false;
+            // 
+            // enemyBallSprite
+            // 
+            enemyBallSprite.Location = new Point(26, 197);
+            enemyBallSprite.Name = "enemyBallSprite";
+            enemyBallSprite.Size = new Size(24, 25);
+            enemyBallSprite.TabIndex = 6;
+            enemyBallSprite.TabStop = false;
             // 
             // HostBattle
             // 
@@ -287,16 +335,19 @@
             Name = "HostBattle";
             Text = "HostBattle";
             gradientPanel2.ResumeLayout(false);
-            gradientPanel1.ResumeLayout(false);
-            panelEnemy.ResumeLayout(false);
-            panelEnemy.PerformLayout();
-            ((System.ComponentModel.ISupportInitialize)picEnemyType).EndInit();
+            ((System.ComponentModel.ISupportInitialize)picOwnSprite).EndInit();
             panelPlayer.ResumeLayout(false);
             panelPlayer.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)picPlayerType).EndInit();
+            gradientPanel1.ResumeLayout(false);
+            ((System.ComponentModel.ISupportInitialize)picEnemySprite).EndInit();
+            panelEnemy.ResumeLayout(false);
+            panelEnemy.PerformLayout();
+            ((System.ComponentModel.ISupportInitialize)picEnemyType).EndInit();
             panel1.ResumeLayout(false);
             panel1.PerformLayout();
-            ((System.ComponentModel.ISupportInitialize)pictureBox1).EndInit();
+            ((System.ComponentModel.ISupportInitialize)ownBallSprite).EndInit();
+            ((System.ComponentModel.ISupportInitialize)enemyBallSprite).EndInit();
             ResumeLayout(false);
         }
 
@@ -322,6 +373,10 @@
         private Button btnSecondAttack;
         private Button btnFirstAttack;
         private RichTextBox rtxtDialogue;
-        private PictureBox pictureBox1;
+        private PictureBox picOwnSprite;
+        private PictureBox picEnemySprite;
+        private Button StartBtn;
+        private PictureBox ownBallSprite;
+        private PictureBox enemyBallSprite;
     }
 }

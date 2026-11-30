@@ -29,6 +29,7 @@ namespace Test.Connection
             this.Load += Host_Load;
             Session.IsHost = true;
             totalPlayers.Text = $"Total Players: {1}";
+            forceStart();
         }
 
         private async void Host_Load(object sender, EventArgs e)
@@ -84,8 +85,16 @@ namespace Test.Connection
             // Re-check: the team may have been edited in the Team Builder since this window opened.
             if (!TeamValidator.CheckSavedTeam(this, "start the battle")) return;
 
-            HostBattle hostBattleWindow = new HostBattle(Session, false, lobbyId);
+            //HostBattle hostBattleWindow = new HostBattle(Session, true, lobbyId);
+            //hostBattleWindow.Show();
             //Session.StartHostListener();
+        }
+        private async void forceStart()
+        {
+            if (!TeamValidator.CheckSavedTeam(this, "start the battle")) return;
+
+            HostBattle hostBattleWindow = new HostBattle(Session, true, lobbyId);
+            hostBattleWindow.Show();
         }
     }
 }

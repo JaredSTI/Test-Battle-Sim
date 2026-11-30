@@ -16,6 +16,7 @@ namespace Test
 
         class Species
         {
+            public int Id;                                // matches Sprites\ani\{Id}.gif
             public string Name = "", Type1 = "", Type2 = "";
             public int HP, Atk, Def, SpA, SpD, Speed;
         }
@@ -37,18 +38,46 @@ namespace Test
         public static bool TryLoad(Func<string, Move> makeMove, out Team? team)
         {
             team = null;
+            var sets = ReadSavedSets();
+            if (sets == null) return false;
+            return TryBuild(sets, makeMove, out team);
+        }
 
-            ReferenceData data;
-            List<SetData>? sets = null;
+        // The raw saved sets (team.json), or null if there is no readable saved team. The client sends these to the host.
+        public static List<SetData>? ReadSavedSets()
+        {
             try
             {
-                data = ReferenceData.Load();
-                if (File.Exists(TeamBuilder.TeamPath))
-                    sets = JsonSerializer.Deserialize<List<SetData>>(File.ReadAllText(TeamBuilder.TeamPath), TeamBuilder.JsonOpts);
+                return File.Exists(TeamBuilder.TeamPath)
+                    ? JsonSerializer.Deserialize<List<SetData>>(File.ReadAllText(TeamBuilder.TeamPath), TeamBuilder.JsonOpts)
+                    : null;
             }
+            catch (Exception) { return null; }
+        }
+
+        // Builds a team from sets that came from somewhere else (e.g. the opponent over the network).
+        // The sets are validated again here, so a hacked client can't sneak in an illegal team. Never throws.
+        public static bool TryBuild(List<SetData>? sets, out Team? team)
+        {
+            team = null;
+            try
+            {
+                var rows = LoadMoveRows();
+                return TryBuild(sets, name => rows[name].ToMove(), out team);
+            }
+            catch (Exception) { team = null; return false; }
+        }
+
+        public static bool TryBuild(List<SetData>? sets, Func<string, Move> makeMove, out Team? team)
+        {
+            team = null;
+            if (sets == null) return false;
+
+            ReferenceData data;
+            try { data = ReferenceData.Load(); }
             catch (Exception) { return false; }
 
-            if (sets == null || TeamValidator.Validate(sets, data).Count > 0) return false;
+            if (TeamValidator.Validate(sets, data).Count > 0) return false;
 
             var species = LoadSpecies();
             var built = new Team();                       // party = Pkmon[6]; unused slots stay null
@@ -73,6 +102,7 @@ namespace Test
 
                 built.party[slot++] = new Pkmon(s.Species.Trim(), hp, atk, def, spe, moves)
                 {
+                    id = b.Id,
                     Level = s.Level,
                     Type1 = b.Type1,
                     Type2 = b.Type2,          // "" when single-typed
@@ -166,21 +196,22 @@ namespace Test
             using var connection = new SqliteConnection(cs);
             connection.Open();
             using var cmd = connection.CreateCommand();
-            cmd.CommandText = "SELECT Name, Type1, Type2, HP, Atk, Def, SpA, SpD, Speed FROM Pokemon";
+            cmd.CommandText = "SELECT Id, Name, Type1, Type2, HP, Atk, Def, SpA, SpD, Speed FROM Pokemon";
             using var r = cmd.ExecuteReader();
             while (r.Read())
             {
-                map[r.GetString(0)] = new Species
+                map[r.GetString(1)] = new Species
                 {
-                    Name = r.GetString(0),
-                    Type1 = r.GetString(1),
-                    Type2 = r.IsDBNull(2) ? "" : r.GetString(2),
-                    HP = r.GetInt32(3),
-                    Atk = r.GetInt32(4),
-                    Def = r.GetInt32(5),
-                    SpA = r.GetInt32(6),
-                    SpD = r.GetInt32(7),
-                    Speed = r.GetInt32(8),
+                    Id = r.GetInt32(0),
+                    Name = r.GetString(1),
+                    Type1 = r.GetString(2),
+                    Type2 = r.IsDBNull(3) ? "" : r.GetString(3),
+                    HP = r.GetInt32(4),
+                    Atk = r.GetInt32(5),
+                    Def = r.GetInt32(6),
+                    SpA = r.GetInt32(7),
+                    SpD = r.GetInt32(8),
+                    Speed = r.GetInt32(9),
                 };
             }
             return map;

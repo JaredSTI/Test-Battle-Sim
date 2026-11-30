@@ -39,6 +39,23 @@ namespace Test.Connection
             _ = ListenToStreamAsync(player, isHostRelay: true);
         }
 
+        // UTF-8 WITHOUT a byte-order mark.
+        private static readonly UTF8Encoding Utf8NoBom = new(false);
+        private readonly SemaphoreSlim sendLock = new(1, 1);
+
+        // Sends one whole line in ONE write, one at a time.
+        // The old code made a new StreamWriter(stream, Encoding.UTF8) per message. On a network stream that writes a
+        // UTF-8 BOM before EVERY message, and the receiving StreamReader only strips the first one, so every message
+        // after the first arrived starting with an invisible U+FEFF character and no longer matched "STATE|", "ACTION|"...
+        // Big messages could also interleave when two were sent at once.
+        private async Task SendLineAsync(TcpClient target, string message)
+        {
+            var bytes = Utf8NoBom.GetBytes(message + "\n");
+            await sendLock.WaitAsync();
+            try { await target.GetStream().WriteAsync(bytes); }
+            finally { sendLock.Release(); }
+        }
+
         public async Task BroadcastAsync(string message)
         {
             if (IsHost)
@@ -47,8 +64,7 @@ namespace Test.Connection
             }
             else if (ClientConnection != null && ClientConnection.Connected)
             {
-                var writer = new StreamWriter(ClientConnection.GetStream(), Encoding.UTF8) { AutoFlush = true };
-                await writer.WriteLineAsync(message);
+                await SendLineAsync(ClientConnection, message);
             }
         }
 
@@ -63,8 +79,7 @@ namespace Test.Connection
                 {
                     if (player.Connected)
                     {
-                        var writer = new StreamWriter(player.GetStream(), Encoding.UTF8) { AutoFlush = true };
-                        await writer.WriteLineAsync(message);
+                        await SendLineAsync(player, message);
                     }
                 }
                 catch
@@ -84,6 +99,7 @@ namespace Test.Connection
                 {
                     string? message = await reader.ReadLineAsync();
                     if (message == null) break;
+                    message = message.TrimStart('\uFEFF');   // belt and braces: drop any stray BOM character
 
                     OnMessageReceived?.Invoke(message);
 
