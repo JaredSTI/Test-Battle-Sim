@@ -8,6 +8,7 @@ using System.Text.Json;
 using System.Windows.Forms;
 using Test.Animation;
 using Test.Connection;
+using Test.Music;
 using Test.Pkms;
 
 namespace Test.Windows
@@ -40,6 +41,10 @@ namespace Test.Windows
             // no grey placeholder squares: the sprites appear when the engine sends each lead out
             picOwnSprite.BackColor = picEnemySprite.BackColor = Color.Transparent;
             picOwnSprite.Visible = picEnemySprite.Visible = false;
+
+            // the balls are only visible while they fly (Animations.SwitchInAsync shows and hides them)
+            enemyBallSprite.BackColor = ownBallSprite.BackColor = Color.Transparent;
+            enemyBallSprite.Visible = ownBallSprite.Visible = false;
 
             WireActionButtons(OnHostAction);
             EnsureStartButton();
@@ -129,11 +134,12 @@ namespace Test.Windows
         // Sends out both leads (the engine queues the SwitchIn events) and pushes the first state. Runs once.
         void StartBattle()
         {
+            BgPlayer.PlayBG();
             if (started || Opponent?.currentTeam == null) return;
             started = true;
             startButton?.Visible = false;
             if (startButton != null) startButton.Enabled = false;
-            
+
             Engine.playerData(Players);
             BattleEngine.BattleStart(player, Opponent, field);
             Fire(PushState());
@@ -286,7 +292,7 @@ namespace Test.Windows
         {
             var mb = MoveButtons;
             for (int i = 0; i < mb.Length; i++) mb[i].Text = i < moves.Count ? moves[i] : "-";
-            
+
         }
 
         // Snaps the window to the final state of a turn (also fixes anything an animation left out of date).
@@ -317,7 +323,7 @@ namespace Test.Windows
                         ShowSide(own, ev.Mon);
                         if (own) SetMoveButtons(ev.Mon.Moves);
                         Log(ev.Text);
-                        await Animations.SwitchInAsync(box);
+                        await Animations.SwitchInAsync(box, own ? ownBallSprite : enemyBallSprite);
                         break;
 
                     case BattleEventType.MoveUsed:

@@ -1,6 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Text;
+using Test.Music;
 
 namespace Test.Animation
 {
@@ -74,14 +76,98 @@ namespace Test.Animation
             box.Top = toY;
         }
 
-        // Sprite rises into the arena.
-        public static async Task SwitchInAsync(Control box)
+        // Time-based tween: calls step(t) with t going 0 -> 1 over ms milliseconds (speed doesn't depend on timer ticks).
+        private static async Task TweenAsync(int ms, Action<double> step)
         {
+            var sw = Stopwatch.StartNew();
+            while (true)
+            {
+                double t = Math.Min(1.0, sw.ElapsedMilliseconds / (double)ms);
+                step(t);
+                if (t >= 1.0) break;
+                await Task.Delay(16);
+            }
+        }
 
-            int home = box.Top;
-            box.Top = home + SlideDistance;
+        // Overshoots past 1 and settles back: this is what makes the "pop".
+        private static double EaseOutBack(double t)
+        {
+            const double c1 = 1.70158, c3 = c1 + 1;
+            double u = t - 1;
+            return 1 + c3 * u * u * u + c1 * u * u;
+        }
+
+        // Loaded once and shared by both ball boxes (never disposed on purpose). Returns null if the file is missing.
+        private static Image? ballImage;
+        private static Image? GetBallImage()
+        {
+            if (ballImage == null)
+            {
+                string path = Path.Combine(AppContext.BaseDirectory, "Sprites", "Items", "ball.png");
+                if (File.Exists(path)) ballImage = Image.FromFile(path);
+            }
+            return ballImage;
+        }
+
+        // The ball is thrown in an arc from wherever it sits in the designer to the middle of the sprite box,
+        // then the Pokémon pops out of it (grows from nothing, overshoots a little, settles).
+        //   arcHeight = how many pixels the ball rises above the straight line. Keep it small enough that the arc
+        //   stays inside the ball's parent panel, because a control can't draw outside its parent.
+        public static async Task SwitchInAsync(Control box, PictureBox ball, int arcHeight = 70)
+        {
+            // the image goes on the BALL's PictureBox (the old code put it in box.Tag, which the ball never displays,
+            // and which also broke LoadSprite's "already showing this sprite" check)
+            var ballImg = GetBallImage();
+            if (ballImg != null) ball.Image = ballImg;
+            ball.SizeMode = PictureBoxSizeMode.Zoom;
+            ball.BackColor = Color.Transparent;
+
+            Rectangle home = box.Bounds;
+            box.Visible = false;     // hidden while the ball flies (this runs before the first await, so nothing flashes)
+
+            // ---- ball flight ----
+            if (box.Parent != null && ball.Parent != null)
+            {
+                BgPlayer.playAudioBall();   // throwin.wav
+                Point start = ball.Location;
+                // the middle of the sprite box, converted into the ball's own coordinate space (they may have different parents)
+                Point mid = box.Parent.PointToScreen(new Point(home.X + home.Width / 2, home.Y + home.Height / 2));
+                Point inBallParent = ball.Parent.PointToClient(mid);
+                Point end = new(inBallParent.X - ball.Width / 2, inBallParent.Y - ball.Height / 2);
+
+                ball.Visible = true;
+                ball.BringToFront();
+                try
+                {
+                    await TweenAsync(500, t =>
+                    {
+                        // x moves in a straight line; y does too, minus a parabola that peaks halfway: that's the arc
+                        ball.Location = new Point(
+                            (int)(start.X + (end.X - start.X) * t),
+                            (int)(start.Y + (end.Y - start.Y) * t - 4 * arcHeight * t * (1 - t)));
+                    });
+                }
+                finally
+                {
+                    ball.Visible = false;
+                    ball.Location = start;       // ready for the next throw
+                }
+            }
+
+            // ---- pop ----
             box.Visible = true;
-            await MoveYAsync(box, home + SlideDistance, home, 350);
+            Point c = new(home.X + home.Width / 2, home.Y + home.Height / 2);
+            try
+            {
+                await TweenAsync(320, t =>
+                {
+                    double s = EaseOutBack(t);   // 0 -> ~1.1 -> 1
+                    int w = Math.Max(1, (int)(home.Width * s));
+                    int h = Math.Max(1, (int)(home.Height * s));
+                    box.Bounds = new Rectangle(c.X - w / 2, c.Y - h / 2, w, h);   // scale around the centre
+                });
+            }
+            finally { box.Bounds = home; }
         }
 
         // Sprite drops out of view and is hidden.

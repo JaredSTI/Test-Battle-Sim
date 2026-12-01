@@ -29,6 +29,10 @@ namespace Test.Windows
             picOwnSprite.BackColor = picEnemySprite.BackColor = Color.Transparent;
             picOwnSprite.Visible = picEnemySprite.Visible = false;
 
+            // the balls are only visible while they fly (Animations.SwitchInAsync shows and hides them)
+            ownBallSprite.BackColor = enemyBallSprite.BackColor = Color.Transparent;
+            ownBallSprite.Visible = enemyBallSprite.Visible = false;
+
             teamLoad();
             WireActionButtons(SendAction);
             SetActionsEnabled(false);          // locked until the host sends the first STATE
@@ -178,7 +182,7 @@ namespace Test.Windows
                         ShowSide(own, ev.Mon);
                         if (own) SetMoveButtons(ev.Mon.Moves);
                         Log(ev.Text);
-                        await Animations.SwitchInAsync(box);
+                        await Animations.SwitchInAsync(box, own ? ownBallSprite : enemyBallSprite);
                         break;
 
                     case BattleEventType.MoveUsed:
