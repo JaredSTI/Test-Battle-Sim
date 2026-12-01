@@ -1,4 +1,6 @@
+using System.Drawing;
 using System.Text.Json;
+using System.Windows.Forms;
 using Test.Pkms;
 
 namespace Test
@@ -23,6 +25,7 @@ namespace Test
         public int MaxHP { get; set; }
         public bool IsBurned { get; set; }
         public List<string> Moves { get; set; } = new();   // move names in slot order: the action buttons use these
+        public List<string> MoveTypes { get; set; } = new();   // move types in the same slot order: the buttons are colored by these
         // add status / stat stages here later; the send/receive code doesn't change
 
         public static MonView From(Pkmon m) => new()
@@ -36,7 +39,54 @@ namespace Test
             MaxHP = m.MaxHP,
             IsBurned = m.IsBurned,
             Moves = m.Moves?.Select(x => x.Name).ToList() ?? new List<string>(),
+            MoveTypes = m.Moves?.Select(x => x.Type ?? "").ToList() ?? new List<string>(),
         };
+
+        // ---- move button colors (by move type) ----
+        static readonly Dictionary<string, Color> TypeColorMap = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Normal"] = Color.FromArgb(168, 168, 120),
+            ["Fire"] = Color.FromArgb(240, 128, 48),
+            ["Water"] = Color.FromArgb(104, 144, 240),
+            ["Electric"] = Color.FromArgb(248, 208, 48),
+            ["Grass"] = Color.FromArgb(120, 200, 80),
+            ["Ice"] = Color.FromArgb(152, 216, 216),
+            ["Fighting"] = Color.FromArgb(192, 48, 40),
+            ["Poison"] = Color.FromArgb(160, 64, 160),
+            ["Ground"] = Color.FromArgb(224, 192, 104),
+            ["Flying"] = Color.FromArgb(168, 144, 240),
+            ["Psychic"] = Color.FromArgb(248, 88, 136),
+            ["Bug"] = Color.FromArgb(168, 184, 32),
+            ["Rock"] = Color.FromArgb(184, 160, 56),
+            ["Ghost"] = Color.FromArgb(112, 88, 152),
+            ["Dragon"] = Color.FromArgb(112, 56, 248),
+            ["Dark"] = Color.FromArgb(112, 88, 72),
+            ["Steel"] = Color.FromArgb(184, 184, 208),
+        };
+
+        const double ColorStrength = 0.70;   // 1 = solid type color, lower = more see-through (WinForms buttons can't do real alpha, so we blend with white)
+
+        // Colors a move button by its move type. Empty / unknown type (e.g. a "-" slot) restores the normal look.
+        public static void ApplyMoveColor(Button b, string type)
+        {
+            if (!string.IsNullOrEmpty(type) && TypeColorMap.TryGetValue(type, out var c))
+            {
+                var soft = Color.FromArgb(
+                    (int)(c.R * ColorStrength + 255 * (1 - ColorStrength)),
+                    (int)(c.G * ColorStrength + 255 * (1 - ColorStrength)),
+                    (int)(c.B * ColorStrength + 255 * (1 - ColorStrength)));
+                b.UseVisualStyleBackColor = false;
+                b.BackColor = soft;
+                double lum = (0.299 * soft.R + 0.587 * soft.G + 0.114 * soft.B) / 255;
+                b.ForeColor = lum < 0.5 ? Color.White : Color.Black;
+            }
+            else
+            {
+                b.UseVisualStyleBackColor = true;
+                b.BackColor = SystemColors.Control;
+                b.ForeColor = SystemColors.ControlText;
+            }
+        }
     }
 
     // Things the engine reports so the windows can animate them, in the order they happened.

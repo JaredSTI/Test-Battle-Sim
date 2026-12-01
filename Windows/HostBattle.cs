@@ -284,15 +284,19 @@ namespace Test.Windows
         {
             bar.Maximum = Math.Max(1, m.MaxHP);
             bar.Value = Math.Clamp(m.CurrentHP, 0, bar.Maximum);
-            lbl.Text = $"{m.CurrentHP} / {m.MaxHP}";
+            lbl.Text = $"{(double)m.CurrentHP / m.MaxHP * 100}%";
         }
 
         // the move buttons always show what the host thinks our moves are, so slot numbers can't drift apart
-        void SetMoveButtons(List<string> moves)
+        void SetMoveButtons(MonView mon)
         {
             var mb = MoveButtons;
-            for (int i = 0; i < mb.Length; i++) mb[i].Text = i < moves.Count ? moves[i] : "-";
-
+            for (int i = 0; i < mb.Length; i++)
+            {
+                bool has = i < mon.Moves.Count;
+                mb[i].Text = has ? mon.Moves[i] : "-";
+                MonView.ApplyMoveColor(mb[i], has && i < mon.MoveTypes.Count ? mon.MoveTypes[i] : "");   // color by move type
+            }
         }
 
         // Snaps the window to the final state of a turn (also fixes anything an animation left out of date).
@@ -300,7 +304,7 @@ namespace Test.Windows
         {
             ShowSide(true, own);
             ShowSide(false, enemy);
-            SetMoveButtons(own.Moves);
+            SetMoveButtons(own);
             SetActionsEnabled(true);
         }
 
@@ -321,7 +325,7 @@ namespace Test.Windows
 
                     case BattleEventType.SwitchIn:          // lead entering and every later switch-in
                         ShowSide(own, ev.Mon);
-                        if (own) SetMoveButtons(ev.Mon.Moves);
+                        if (own) SetMoveButtons(ev.Mon);
                         Log(ev.Text);
                         await Animations.SwitchInAsync(box, own ? ownBallSprite : enemyBallSprite);
                         break;
