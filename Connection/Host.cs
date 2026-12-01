@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
 using System.Drawing;
+using System.Net.Sockets;
 using System.Text;
+using System.Threading;
 using System.Windows.Forms;
 using Test.Windows;
 using static System.Collections.Specialized.BitVector32;
@@ -16,6 +18,9 @@ namespace Test.Connection
         public int lobbyId = 0;
         public int id;
         readonly bool teamOk;   // false -> window closes itself as soon as it loads
+
+        // Cancelled when this window closes so the lobby's sockets get released
+        readonly CancellationTokenSource lobbyCts = new CancellationTokenSource();
 
         // This window's own session (not shared with any other window)
         public NetworkSession Session { get; } = new NetworkSession();
@@ -42,9 +47,34 @@ namespace Test.Connection
 
             // Subscribe BEFORE starting the lobby: StartLobbyAsync runs forever, so code after the await never executes.
             Session.ConnectedPlayersChanged += Session_ConnectedPlayersChanged;
-            FormClosed += (_, _) => Session.ConnectedPlayersChanged -= Session_ConnectedPlayersChanged;
+            FormClosed += (_, _) =>
+            {
+                Session.ConnectedPlayersChanged -= Session_ConnectedPlayersChanged;
+                lobbyCts.Cancel(); // stops the listeners and frees the ports
+            };
 
-            await LobbyHost.StartLobbyAsync(lobbyName, Session);
+            try
+            {
+                await LobbyHost.StartLobbyAsync(lobbyName, Session, lobbyCts.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                // Window closed; nothing to report.
+            }
+            catch (SocketException ex)
+            {
+                if (IsDisposed) return;
+                MessageBox.Show(
+                    $"Could not start the lobby. A port may already be in use (is another lobby running?).\n\n{ex.Message}",
+                    "Lobby error");
+                Close();
+            }
+            catch (Exception ex)
+            {
+                if (IsDisposed) return;
+                MessageBox.Show($"Lobby stopped unexpectedly: {ex.Message}", "Lobby error");
+                Close();
+            }
         }
 
         private async void Session_ConnectedPlayersChanged()

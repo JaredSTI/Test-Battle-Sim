@@ -1,66 +1,103 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using System.Net;
 using System.Net.Sockets;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace Test.Connection
 {
-    
+
     public class connection
     {
 
     }
-    
+
     public class LobbyHost
     {
-        int id;
-        /// <summary>Starts the lobby; every joining player is added to the given session.</summary>
-        public static async Task StartLobbyAsync(string lobbyName, NetworkSession session)
+        /// <summary>
+        /// Starts the lobby; every joining player is added to the given session.
+        /// Runs until the token is cancelled. Throws SocketException if a port can't be opened.
+        /// </summary>
+        public static async Task StartLobbyAsync(string lobbyName, NetworkSession session, CancellationToken ct = default)
         {
-            int id = 1;
-            // 1. Start TCP Lobby Server on port 0 (OS picks a free port automatically)
-            var tcpListener = new TcpListener(IPAddress.Any, 0);
-            tcpListener.Start();
-            int assignedTcpPort = ((IPEndPoint)tcpListener.LocalEndpoint).Port;
-            Console.WriteLine($"Lobby '{lobbyName}' running on TCP port {assignedTcpPort}");
+            TcpListener tcpListener = null;
+            UdpClient udpServer = null;
 
-            // 2. Listen for UDP Discovery pings on a fixed port (e.g., 45678)
-            using var udpServer = new UdpClient(45678);
-            _ = Task.Run(async () =>
+            try
             {
-                while (true)
-                {
-                    var result = await udpServer.ReceiveAsync();
-                    string message = Encoding.UTF8.GetString(result.Buffer);
+                // 1. Start TCP Lobby Server on port 0 (OS picks a free port automatically)
+                tcpListener = new TcpListener(IPAddress.Any, 0);
+                tcpListener.Start();
+                int assignedTcpPort = ((IPEndPoint)tcpListener.LocalEndpoint).Port;
+                Console.WriteLine($"Lobby '{lobbyName}' running on TCP port {assignedTcpPort}");
 
-                    if (message == "DISCOVER_LOBBY")
+                // 2. Listen for UDP Discovery pings on a fixed port (throws SocketException if it's taken)
+                udpServer = new UdpClient(45678);
+                var udp = udpServer; // captured by the task below
+
+                _ = Task.Run(async () =>
+                {
+                    try
                     {
-                        
-                        // Reply with Lobby Name and the dynamic TCP port
-                        string reply = $"{lobbyName}|{assignedTcpPort}";
-                        byte[] replyBytes = Encoding.UTF8.GetBytes(reply);
-                        await udpServer.SendAsync(replyBytes, replyBytes.Length, result.RemoteEndPoint);
+                        while (!ct.IsCancellationRequested)
+                        {
+                            try
+                            {
+                                var result = await udp.ReceiveAsync(ct);
+                                string message = Encoding.UTF8.GetString(result.Buffer);
+
+                                if (message == "DISCOVER_LOBBY")
+                                {
+                                    // Reply with Lobby Name and the dynamic TCP port
+                                    string reply = $"{lobbyName}|{assignedTcpPort}";
+                                    byte[] replyBytes = Encoding.UTF8.GetBytes(reply);
+                                    await udp.SendAsync(replyBytes, replyBytes.Length, result.RemoteEndPoint);
+                                }
+                            }
+                            catch (SocketException)
+                            {
+                                // A bad packet / unreachable peer shouldn't stop discovery.
+                            }
+                        }
+                    }
+                    catch (OperationCanceledException) { }
+                    catch (ObjectDisposedException) { }
+                }, ct);
+
+                // 3. Accept players joining the lobby
+                while (!ct.IsCancellationRequested)
+                {
+                    TcpClient player = await tcpListener.AcceptTcpClientAsync(ct);
+                    try
+                    {
+                        Console.WriteLine($"Player joined from {player.Client.RemoteEndPoint}!");
+                        session.IsHost = true;
+                        session.AddAndListenToPlayer(player);
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.WriteLine($"Failed to add player: {ex.Message}");
+                        player.Close();
                     }
                 }
-            });
-
-            // 3. Accept players joining the lobby
-            while (true)
+            }
+            catch (OperationCanceledException)
             {
-                TcpClient player = await tcpListener.AcceptTcpClientAsync();
-                Console.WriteLine($"Player joined from {player.Client.RemoteEndPoint}!");
-                //id++;
-                //byte[] message = Encoding.UTF8.GetBytes($"{id}");
-                session.IsHost = true;
-                session.AddAndListenToPlayer(player);
-                // Handle player communication here...
+                // Lobby closed normally.
+            }
+            finally
+            {
+                tcpListener?.Stop();
+                udpServer?.Dispose();
             }
         }
     }
-   public class LobbyClient
+
+    public class LobbyClient
     {
-        int id;
         public record LobbyInfo(string Name, IPAddress IpAddress, int Port);
 
         // Method 1: Scans the LAN and returns all found lobbies
@@ -108,7 +145,15 @@ namespace Test.Connection
         public static async Task<TcpClient> JoinLobbyAsync(LobbyInfo lobby, NetworkSession session)
         {
             var tcpClient = new TcpClient();
-            await tcpClient.ConnectAsync(lobby.IpAddress, lobby.Port);
+            try
+            {
+                await tcpClient.ConnectAsync(lobby.IpAddress, lobby.Port);
+            }
+            catch
+            {
+                tcpClient.Dispose();
+                throw;
+            }
             session.IsHost = false;
             session.ClientConnection = tcpClient;
             return tcpClient;

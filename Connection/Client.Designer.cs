@@ -31,6 +31,7 @@
             label1 = new Label();
             listBox1 = new ListBox();
             joinBtn = new Button();
+            refreshBtn = new Button();
             SuspendLayout();
             // 
             // label1
@@ -55,7 +56,7 @@
             // 
             joinBtn.FlatStyle = FlatStyle.Flat;
             joinBtn.Font = new Font("F1 2021 Display Regular", 11.25F, FontStyle.Bold, GraphicsUnit.Point, 0);
-            joinBtn.Location = new Point(370, 410);
+            joinBtn.Location = new Point(369, 410);
             joinBtn.Name = "joinBtn";
             joinBtn.Size = new Size(75, 23);
             joinBtn.TabIndex = 9;
@@ -63,11 +64,24 @@
             joinBtn.UseVisualStyleBackColor = true;
             joinBtn.Click += joinBtn_Click;
             // 
+            // refreshBtn
+            // 
+            refreshBtn.FlatStyle = FlatStyle.Flat;
+            refreshBtn.Font = new Font("F1 2021 Display Regular", 9.75F, FontStyle.Bold, GraphicsUnit.Point, 0);
+            refreshBtn.Location = new Point(369, 67);
+            refreshBtn.Name = "refreshBtn";
+            refreshBtn.Size = new Size(75, 23);
+            refreshBtn.TabIndex = 10;
+            refreshBtn.Text = "Refresh";
+            refreshBtn.UseVisualStyleBackColor = true;
+            refreshBtn.Click += refreshBtn_Click;
+            // 
             // Client
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(812, 450);
+            Controls.Add(refreshBtn);
             Controls.Add(joinBtn);
             Controls.Add(label1);
             Controls.Add(listBox1);
@@ -82,5 +96,6 @@
         private Label label1;
         private ListBox listBox1;
         private Button joinBtn;
+        private Button refreshBtn;
     }
 }
