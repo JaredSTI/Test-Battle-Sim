@@ -144,7 +144,8 @@ namespace Test.Windows
         {
             bar.Maximum = Math.Max(1, m.MaxHP);
             bar.Value = Math.Clamp(m.CurrentHP, 0, bar.Maximum);
-            lbl.Text = $"{(double)m.CurrentHP / m.MaxHP * 100}%";
+            double hp = (double)m.CurrentHP / m.MaxHP * 100;
+            lbl.Text = $"{hp:F0}%";
         }
 
         // the move buttons always show what the host thinks our moves are, so slot numbers can't drift apart
