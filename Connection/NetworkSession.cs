@@ -13,6 +13,18 @@ namespace Test.Connection
         public TcpClient? ClientConnection { get; set; }
         public List<TcpClient> ConnectedPlayers { get; } = new();
 
+        // Player names, swapped during the join handshake (see LobbyHost / LobbyClient in connection.cs).
+        public string LocalName { get; set; } = "";    // this window's player
+        public string RemoteName { get; set; } = "";   // the other player (host: the client's name, client: the host's name)
+
+        // Names travel inside '|'-separated one-line messages, so strip anything that would break that.
+        public static string CleanName(string? name, string fallback)
+        {
+            name = (name ?? "").Replace("|", "").Replace("\r", "").Replace("\n", "").Trim();
+            if (name.Length > 20) name = name[..20];
+            return name.Length == 0 ? fallback : name;
+        }
+
         // Instance event: only fires for the window(s) subscribed to THIS specific session
         public event Action<string>? OnMessageReceived;
 

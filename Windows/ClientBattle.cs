@@ -24,6 +24,7 @@ namespace Test.Windows
 
             InitializeComponent();
             this.session = session;
+            Text = $"{session.LocalName} vs {session.RemoteName}";
 
             // no grey placeholder squares: the sprites appear when the engine sends each lead out
             picOwnSprite.BackColor = picEnemySprite.BackColor = Color.Transparent;
@@ -39,7 +40,7 @@ namespace Test.Windows
             session.OnMessageReceived += Session_OnMessageReceived;
             FormClosed += (_, _) => session.OnMessageReceived -= Session_OnMessageReceived;
 
-            Log("Connected. Waiting for the host to start the battle...");
+            Log($"Connected to {session.RemoteName}. Waiting for the host to start the battle...");
             SendTeam();                        // the host needs our team to run the battle
         }
 
@@ -181,7 +182,7 @@ namespace Test.Windows
                 {
                     case BattleEventType.SwitchOut:
                         Log(ev.Text);
-                        await Animations.SwitchOutAsync(box);
+                        await Animations.SwitchOutAsync(box, own ? ownBallSprite : enemyBallSprite);
                         break;
 
                     case BattleEventType.SwitchIn:          // lead entering and every later switch-in
@@ -199,6 +200,11 @@ namespace Test.Windows
                     case BattleEventType.Damage:
                         SetHp(own ? hpPlayer : hpEnemy, own ? lblPlayerHp : lblEnemyHP, ev.Mon);
                         await Animations.ImpactAsync(box, ev.Heavy);
+                        break;
+
+                    case BattleEventType.Effectiveness:     // "It's super effective!" / "It's not very effective..."
+                        Log(ev.Text);
+                        await Task.Delay(500);
                         break;
 
                     case BattleEventType.Faint:

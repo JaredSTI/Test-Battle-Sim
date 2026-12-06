@@ -37,6 +37,7 @@ namespace Test.Windows
         {
             InitializeComponent();
             Attach(session);
+            Text = $"{session.LocalName} (host)";
 
             // no grey placeholder squares: the sprites appear when the engine sends each lead out
             picOwnSprite.BackColor = picEnemySprite.BackColor = Color.Transparent;
@@ -127,8 +128,9 @@ namespace Test.Windows
             var opp = new PlyerClient { LobbyId = player.LobbyId, currentTeam = team, currentMon = team.party[0] };
             Players.Add(opp);
             Engine.playerData(Players);                     // assigns PlayerIds
+            Text = $"{Session.LocalName} vs {Session.RemoteName}";
             if (startRequested) StartBattle();              // Start was already pressed: go now
-            else Log("Opponent has joined! Press Start to begin.");
+            else Log($"{Session.RemoteName} has joined! Press Start to begin.");
         }
 
         // Sends out both leads (the engine queues the SwitchIn events) and pushes the first state. Runs once.
@@ -321,7 +323,7 @@ namespace Test.Windows
                 {
                     case BattleEventType.SwitchOut:
                         Log(ev.Text);
-                        await Animations.SwitchOutAsync(box);
+                        await Animations.SwitchOutAsync(box, own ? ownBallSprite : enemyBallSprite);
                         break;
 
                     case BattleEventType.SwitchIn:          // lead entering and every later switch-in
@@ -339,6 +341,11 @@ namespace Test.Windows
                     case BattleEventType.Damage:
                         SetHp(own ? hpPlayer : hpEnemy, own ? lblPlayerHp : lblEnemyHP, ev.Mon);
                         await Animations.ImpactAsync(box, ev.Heavy);
+                        break;
+
+                    case BattleEventType.Effectiveness:     // "It's super effective!" / "It's not very effective..."
+                        Log(ev.Text);
+                        await Task.Delay(500);
                         break;
 
                     case BattleEventType.Faint:

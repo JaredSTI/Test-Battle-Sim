@@ -291,6 +291,13 @@ namespace Test
                 // "heavy" = took a quarter of its max HP or more in one hit (picks the big impact animation)
                 int dealt = hpBefore - defender.CurrentHP;
                 if (dealt > 0) Emit(BattleEventType.Damage, defenderClient, dealt, heavy: dealt * 4 >= defender.MaxHP);
+
+                // Dialogue line after the hit: nothing at all for normal (1x) effectiveness.
+                // Tenths: 20+ = 2x or more, 1..5 = 0.5x or less, 0 = immune.
+                int eff = GetTypeEffectiveness(move.Type, defender.Type1, defender.Type2);
+                if (eff >= 20) Emit(BattleEventType.Effectiveness, defenderClient, text: "It's super effective!");
+                else if (eff == 0) Emit(BattleEventType.Effectiveness, defenderClient, text: $"It doesn't affect {defender.Name}...");
+                else if (eff <= 5) Emit(BattleEventType.Effectiveness, defenderClient, text: "It's not very effective...");
             }
 
             // Explosion / Selfdestruct: the user faints even if the target was immune

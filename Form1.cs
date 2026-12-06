@@ -3,8 +3,13 @@ using Test;
 
 namespace Test
 {
+    public class Version
+    {
+        public const string Current = "1.0.0";
+    }
     public partial class Form1 : Form
     {
+        
         public Form1()
         {
             InitializeComponent();

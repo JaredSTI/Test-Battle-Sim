@@ -31,6 +31,7 @@ namespace Test.Connection
             InitializeComponent();
             teamOk = TeamValidator.CheckSavedTeam(null, "host a lobby");
             lobbyName = teamOk ? ShowInputDialog("Enter Lobby Name:", "Lobby") : "";
+            if (teamOk) Session.LocalName = NetworkSession.CleanName(ShowInputDialog("Enter your name:", "Player name"), "Host");
             this.Load += Host_Load;
             Session.IsHost = true;
             totalPlayers.Text = $"Total Players: {1}";

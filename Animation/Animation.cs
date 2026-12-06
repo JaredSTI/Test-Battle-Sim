@@ -170,8 +170,67 @@ namespace Test.Animation
             finally { box.Bounds = home; }
         }
 
-        // Sprite drops out of view and is hidden.
-        public static async Task SwitchOutAsync(Control box)
+        // The exact reverse of SwitchInAsync: the Pokémon swells a little, shrinks back into the ball,
+        // then the ball flies back along the same arc to where it was thrown from.
+        public static async Task SwitchOutAsync(Control box, PictureBox ball, int arcHeight = 70)
+        {
+            if (!box.Visible) return;
+
+            var ballImg = GetBallImage();
+            if (ballImg != null) ball.Image = ballImg;
+            ball.SizeMode = PictureBoxSizeMode.Zoom;
+            ball.BackColor = Color.Transparent;
+
+            Rectangle home = box.Bounds;
+            Point c = new(home.X + home.Width / 2, home.Y + home.Height / 2);
+
+            // ---- recall: the pop played backwards (EaseOutBack run from t = 1 down to 0) ----
+            try
+            {
+                await TweenAsync(320, t =>
+                {
+                    double s = EaseOutBack(1 - t);   // 1 -> ~1.1 -> 0
+                    int w = Math.Max(1, (int)(home.Width * s));
+                    int h = Math.Max(1, (int)(home.Height * s));
+                    box.Bounds = new Rectangle(c.X - w / 2, c.Y - h / 2, w, h);
+                });
+            }
+            finally
+            {
+                box.Visible = false;
+                box.Bounds = home;                   // back at its home spot, ready for the next switch-in
+            }
+
+            // ---- ball flight, backwards: from the middle of the sprite box back to where the ball sits ----
+            if (box.Parent != null && ball.Parent != null)
+            {
+                Point start = ball.Location;
+                Point mid = box.Parent.PointToScreen(new Point(home.X + home.Width / 2, home.Y + home.Height / 2));
+                Point inBallParent = ball.Parent.PointToClient(mid);
+                Point end = new(inBallParent.X - ball.Width / 2, inBallParent.Y - ball.Height / 2);
+
+                ball.Visible = true;
+                ball.BringToFront();
+                try
+                {
+                    await TweenAsync(500, t =>
+                    {
+                        double u = 1 - t;            // same path as the throw, walked in reverse
+                        ball.Location = new Point(
+                            (int)(start.X + (end.X - start.X) * u),
+                            (int)(start.Y + (end.Y - start.Y) * u - 4 * arcHeight * u * (1 - u)));
+                    });
+                }
+                finally
+                {
+                    ball.Visible = false;
+                    ball.Location = start;
+                }
+            }
+        }
+
+        // Sprite drops out of view and is hidden (this was the old switch-out animation).
+        public static async Task FaintAsync(Control box)
         {
             if (!box.Visible) return;
             int home = box.Top;
@@ -179,9 +238,6 @@ namespace Test.Animation
             box.Visible = false;
             box.Top = home;                                       // back at its home spot, ready for the next switch-in
         }
-
-        // TODO: replace with a real faint animation; for now it drops out like a switch-out.
-        public static Task FaintAsync(Control box) => SwitchOutAsync(box);
 
         public static Task ImpactAsync(Control box, bool heavy) =>
             ShakeAsync(box, heavy ? 12 : 5, heavy ? 500 : 250);

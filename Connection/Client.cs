@@ -31,6 +31,7 @@ namespace Test.Connection
                 return;
             }
 
+            session.LocalName = NetworkSession.CleanName(Host.ShowInputDialog("Enter your name:", "Player name"), "Client");
             await RefreshLobbiesAsync();
         }
 
@@ -50,6 +51,9 @@ namespace Test.Connection
                 var lobbies = await LobbyClient.FindLobbiesAsync();
 
                 if (IsDisposed) return; // form closed while searching
+
+                int hidden = LobbyClient.LastHiddenCount;
+                Text = hidden > 0 ? $"Client ({hidden} lobby(s) hidden: different version {Test.Version.Current} needed)" : "Client";
 
                 listBox1.Items.Clear();
 
