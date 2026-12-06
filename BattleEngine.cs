@@ -99,7 +99,7 @@ namespace Test
             return list;
         }
 
-        private static void Emit(BattleEventType type, PlyerClient who, int amount = 0, string text = "", bool heavy = false)
+        private static void Emit(BattleEventType type, PlyerClient who, int amount = 0, string text = "", bool heavy = false, string weather = "")
         {
             pendingEvents.Add(new BattleEvent
             {
@@ -108,6 +108,7 @@ namespace Test
                 Amount = amount,
                 Heavy = heavy,
                 Text = text,
+                Weather = weather,
                 Mon = who.currentMon != null ? MonView.From(who.currentMon) : new MonView(),
             });
         }
@@ -121,7 +122,7 @@ namespace Test
             foreach (var client in SpeedOrder(p1, p2))
             {
                 Emit(BattleEventType.SwitchIn, client, text: $"{client.currentMon.Name} entered the battle!");
-                AbilityCheck(client, Opponent(client, p1, p2));   // e.g., Intimidate, Drizzle
+                AbilityCheck(client, Opponent(client, p1, p2), currentField);   // e.g., Intimidate, Drizzle
             }
         }
 
@@ -151,7 +152,7 @@ namespace Test
                 var foe = Opponent(client, p1, p2);
                 if (!switchIn(client)) continue;   // illegal slot / fainted target: switch is ignored
                 EntryHazards(client);
-                AbilityCheck(client, foe);         // e.g., Intimidate, Drizzle
+                AbilityCheck(client, foe, currentField);   // e.g., Intimidate, Drizzle
             }
 
             // 2. Execution phase: priority, then speed (after switches), then random
@@ -263,6 +264,15 @@ namespace Test
 
             Emit(BattleEventType.MoveUsed, attackerClient, text: $"{attacker.Name} used {move.Name}!");
 
+            // Weather moves (Rain Dance, Sunny Day, Sandstorm, Hail): replace the weather, which then lasts until replaced again
+            string? moveWeather = WeatherFromMove(move.Name);
+            if (moveWeather != null)
+            {
+                if (!SetWeather(currentField, moveWeather, attackerClient, WeatherStartText(moveWeather)))
+                    Emit(BattleEventType.MoveUsed, attackerClient, text: "But it failed!");   // that weather is already active
+                return;
+            }
+
             // TODO: beforeMove, tryMove (paralysis/sleep/flinch), prepareMove (charging), accuracy/Protect,
             //       AfterMove (status, recoil), AfterMoveSecondary (secondary effects, abilities)
 
@@ -321,16 +331,94 @@ namespace Test
         {
             //Happens before the switch, like for pursuit
         }
+
+        // ------------------------------------------------------------------
+        //  Weather
+        //  Field.Weather is "Rain", "Sun", "Sandstorm" or "Hail" while isWeather is true. Nothing here ends it:
+        //  it stays until another weather move or weather ability replaces it.
+        // ------------------------------------------------------------------
+
+        private static string? WeatherFromMove(string? moveName) => moveName switch
+        {
+            "Rain Dance" => "Rain",
+            "Sunny Day" => "Sun",
+            "Sandstorm" => "Sandstorm",
+            "Hail" => "Hail",
+            _ => null
+        };
+
+        private static string? WeatherFromAbility(string? ability) => ability switch
+        {
+            "Drizzle" => "Rain",
+            "Drought" => "Sun",
+            "Sand Stream" => "Sandstorm",
+            _ => null
+        };
+
+        private static string WeatherStartText(string weather) => weather switch
+        {
+            "Rain" => "It started to rain!",
+            "Sun" => "The sunlight turned harsh!",
+            "Sandstorm" => "A sandstorm kicked up!",
+            "Hail" => "It started to hail!",
+            _ => ""
+        };
+
+        /// <summary>Changes the weather and queues the Weather event (dialogue + picture). False if it was already that weather.</summary>
+        private static bool SetWeather(Field? field, string weather, PlyerClient source, string text)
+        {
+            if (field == null) return false;
+            if (field.isWeather && field.Weather == weather) return false;
+            field.isWeather = true;
+            field.Weather = weather;
+            Emit(BattleEventType.Weather, source, text: text, weather: weather);
+            return true;
+        }
+
+        // End of turn: Sandstorm hurts everything but Rock / Ground / Steel, Hail everything but Ice (1/16 max HP, Gen III).
         public static void Weather(PlyerClient p1, PlyerClient p2, Field currentField)
         {
-            if (currentField != null && currentField.isWeather)
+            if (currentField == null || !currentField.isWeather) return;
+            string w = currentField.Weather ?? "";
+            if (w != "Sandstorm" && w != "Hail") return;
+
+            foreach (var c in SpeedOrder(p1, p2))
             {
-                currentField.WeatherDamage(currentField.isWeather, currentField.Weather);
+                if (!CanAct(c)) continue;
+                var mon = c.currentMon;
+                bool immune = w == "Sandstorm"
+                    ? IsType(mon, "Rock") || IsType(mon, "Ground") || IsType(mon, "Steel")
+                    : IsType(mon, "Ice");
+                if (immune) continue;
+
+                int before = mon.CurrentHP;
+                mon.CurrentHP = Math.Max(0, before - Math.Max(1, mon.MaxHP / 16));
+                int dealt = before - mon.CurrentHP;
+                if (dealt > 0)
+                    Emit(BattleEventType.Damage, c, dealt,
+                         text: w == "Sandstorm" ? $"{mon.Name} is buffeted by the sandstorm!" : $"{mon.Name} is pelted by hail!");
             }
         }
-        public static void AbilityCheck(PlyerClient switchedIn, PlyerClient foe)
+
+        private static bool IsType(Pkmon mon, string type) => mon.Type1 == type || mon.Type2 == type;
+
+        // Abilities that act when their Pokémon enters the field (weather now; Intimidate etc. later)
+        public static void AbilityCheck(PlyerClient switchedIn, PlyerClient foe, Field currentField)
         {
-            //check for abilities that affect the battle (Intimidate, Drizzle, ...)
+            var mon = switchedIn?.currentMon;
+            if (mon == null) return;
+
+            string? weather = WeatherFromAbility(mon.Ability);
+            if (weather != null)
+            {
+                string text = mon.Ability switch
+                {
+                    "Drizzle" => $"{mon.Name}'s Drizzle made it rain!",
+                    "Drought" => $"{mon.Name}'s Drought intensified the sun's rays!",
+                    _ => $"{mon.Name}'s Sand Stream whipped up a sandstorm!"
+                };
+                SetWeather(currentField, weather, switchedIn!, text);   // does nothing if that weather is already up
+            }
         }
 
         /// <summary>Swaps the client's active Pokemon for party slot client.TargetIndex. Returns false if illegal.</summary>
@@ -358,11 +446,11 @@ namespace Test
         /// Replacement right after a faint: sends the chosen party member in immediately, outside of any turn,
         /// so nobody gets to move in between. Same follow-ups as a normal switch (hazards, abilities).
         /// </summary>
-        public static bool ForcedSwitch(PlyerClient client, PlyerClient foe)
+        public static bool ForcedSwitch(PlyerClient client, PlyerClient foe, Field currentField)
         {
             if (!switchIn(client)) return false;
             EntryHazards(client);
-            AbilityCheck(client, foe);
+            AbilityCheck(client, foe, currentField);
             return true;
         }
 

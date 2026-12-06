@@ -29,6 +29,7 @@
         private void InitializeComponent()
         {
             gradientPanel2 = new GradientPanel();
+            weatherBox = new PictureBox();
             StartBtn = new Button();
             picOwnSprite = new PictureBox();
             panelPlayer = new GradientPanel();
@@ -54,6 +55,7 @@
             btnFirstAttack = new Button();
             rtxtDialogue = new RichTextBox();
             gradientPanel2.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)weatherBox).BeginInit();
             ((System.ComponentModel.ISupportInitialize)picOwnSprite).BeginInit();
             panelPlayer.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)picPlayerType).BeginInit();
@@ -70,6 +72,7 @@
             // 
             gradientPanel2.ColorBottom = Color.FromArgb(160, 90, 48);
             gradientPanel2.ColorTop = Color.FromArgb(196, 122, 74);
+            gradientPanel2.Controls.Add(weatherBox);
             gradientPanel2.Controls.Add(StartBtn);
             gradientPanel2.Controls.Add(picOwnSprite);
             gradientPanel2.Controls.Add(panelPlayer);
@@ -77,6 +80,15 @@
             gradientPanel2.Name = "gradientPanel2";
             gradientPanel2.Size = new Size(898, 164);
             gradientPanel2.TabIndex = 7;
+            // 
+            // weatherBox
+            // 
+            weatherBox.Location = new Point(0, -221);
+            weatherBox.Name = "weatherBox";
+            weatherBox.Size = new Size(898, 385);
+            weatherBox.TabIndex = 8;
+            weatherBox.TabStop = false;
+            weatherBox.Visible = false;
             // 
             // StartBtn
             // 
@@ -162,6 +174,7 @@
             gradientPanel1.Name = "gradientPanel1";
             gradientPanel1.Size = new Size(898, 225);
             gradientPanel1.TabIndex = 6;
+            gradientPanel1.Paint += gradientPanel1_Paint;
             // 
             // ownBallSprite
             // 
@@ -335,6 +348,7 @@
             Name = "HostBattle";
             Text = "HostBattle";
             gradientPanel2.ResumeLayout(false);
+            ((System.ComponentModel.ISupportInitialize)weatherBox).EndInit();
             ((System.ComponentModel.ISupportInitialize)picOwnSprite).EndInit();
             panelPlayer.ResumeLayout(false);
             panelPlayer.PerformLayout();
@@ -378,5 +392,6 @@
         private Button StartBtn;
         private PictureBox enemyBallSprite;
         private PictureBox ownBallSprite;
+        private PictureBox weatherBox;
     }
 }

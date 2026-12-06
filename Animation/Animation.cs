@@ -245,6 +245,33 @@ namespace Test.Animation
         // TODO: per-status art (burn / poison / paralyze / sleep); for now a small shake.
         public static Task StatusAsync(Control box, string status) => ShakeAsync(box, 2, 300);
 
+        // Sets the weather picture: Sprites\weather\rain.gif / sandstorm.gif / drought.gif (drought = harsh sun).
+        // weather: "Rain", "Sun", "Sandstorm" ("" or anything else, like Hail, hides the picture).
+        // Safe to call on every state update: the gif only reloads (and restarts) when the weather actually changes.
+        public static void SetWeather(PictureBox box, string? weather)
+        {
+            string? file = weather switch
+            {
+                "Rain" => "rain",
+                "Sun" => "drought",
+                "Sandstorm" => "sandstorm",
+                _ => null
+            };
+            string path = file == null ? "" : Path.Combine(AppContext.BaseDirectory, "Sprites", "weather", $"{file}.gif");
+
+            if (box.Tag is string shown && shown == path) return;
+            box.Tag = path;
+
+            var old = box.Image;
+            box.Image = path.Length > 0 && File.Exists(path) ? Image.FromFile(path) : null;
+            old?.Dispose();
+
+            box.SizeMode = PictureBoxSizeMode.StretchImage;   // the gifs are 1360x720, the box is not
+            box.BackColor = Color.Transparent;
+            box.SendToBack();                                  // behind the sprites and panels; transparent children can't draw over siblings
+            box.Visible = box.Image != null;
+        }
+
         // Shows a Pokémon in a PictureBox.
         //   isOwn = true  -> back sprite  (Sprites\ani-back), for the player's own Pokémon (bottom-left)
         //   isOwn = false -> front sprite (Sprites\ani),      for the opponent's Pokémon (bottom-right)

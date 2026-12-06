@@ -254,7 +254,7 @@ namespace Test.Windows
                 if (live.Count == 1)
                 {
                     c.TargetIndex = live[0];
-                    BattleEngine.ForcedSwitch(c, c == player ? opp : player);
+                    BattleEngine.ForcedSwitch(c, c == player ? opp : player, field);
                 }
             }
             replaceHost = BattleEngine.NeedsReplacement(player);
@@ -274,7 +274,7 @@ namespace Test.Windows
 
             var foe = isHostPlayer ? Opponent : player;
             who.TargetIndex = a.Slot;
-            if (foe == null || !BattleEngine.ForcedSwitch(who, foe)) return false;
+            if (foe == null || !BattleEngine.ForcedSwitch(who, foe, field)) return false;
 
             if (isHostPlayer) replaceHost = false; else replaceClient = false;
             Fire(PushState());
@@ -317,6 +317,7 @@ namespace Test.Windows
                 Client = MonView.From(other.currentMon),
                 Log = log,
                 Over = over,
+                Weather = field.isWeather ? field.Weather ?? "" : "",
                 HostMustSwitch = replaceHost,
                 ClientMustSwitch = replaceClient,
                 Events = events,
@@ -396,8 +397,15 @@ namespace Test.Windows
                         break;
 
                     case BattleEventType.Damage:
+                        Log(ev.Text);                      // empty for move damage; weather damage has a line
                         SetHp(own ? hpPlayer : hpEnemy, own ? lblPlayerHp : lblEnemyHP, ev.Mon);
                         await Animations.ImpactAsync(box, ev.Heavy);
+                        break;
+
+                    case BattleEventType.Weather:           // a weather move / ability changed the weather
+                        Log(ev.Text);
+                        Animations.SetWeather(weatherBox, ev.Weather);
+                        await Task.Delay(700);
                         break;
 
                     case BattleEventType.Effectiveness:     // "It's super effective!" / "It's not very effective..."
@@ -428,6 +436,7 @@ namespace Test.Windows
             try
             {
                 await PlayEvents(st.Events, asHost);
+                Animations.SetWeather(weatherBox, st.Weather);   // final state wins, in case an event was missed
                 ApplyView(asHost ? st.Host : st.Client, asHost ? st.Client : st.Host);
                 if (st.Log.Length > 0) Log(st.Log);
                 if (st.Over) EndBattleUi();
@@ -530,6 +539,11 @@ namespace Test.Windows
         }
 
         private void btnFirstAttack_Click(object sender, EventArgs e)
+        {
+
+        }
+
+        private void gradientPanel1_Paint(object sender, PaintEventArgs e)
         {
 
         }

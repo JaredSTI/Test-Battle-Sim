@@ -198,8 +198,15 @@ namespace Test.Windows
                         break;
 
                     case BattleEventType.Damage:
+                        Log(ev.Text);                      // empty for move damage; weather damage has a line
                         SetHp(own ? hpPlayer : hpEnemy, own ? lblPlayerHp : lblEnemyHP, ev.Mon);
                         await Animations.ImpactAsync(box, ev.Heavy);
+                        break;
+
+                    case BattleEventType.Weather:           // a weather move / ability changed the weather
+                        Log(ev.Text);
+                        Animations.SetWeather(weatherBox, ev.Weather);
+                        await Task.Delay(700);
                         break;
 
                     case BattleEventType.Effectiveness:     // "It's super effective!" / "It's not very effective..."
@@ -230,6 +237,7 @@ namespace Test.Windows
             try
             {
                 await PlayEvents(st.Events, asHost);
+                Animations.SetWeather(weatherBox, st.Weather);   // final state wins, in case an event was missed
                 ApplyView(asHost ? st.Host : st.Client, asHost ? st.Client : st.Host);
                 if (st.Log.Length > 0) Log(st.Log);
                 if (st.Over) EndBattleUi();
@@ -310,6 +318,16 @@ namespace Test.Windows
                               TaskContinuationOptions.OnlyOnFaulted);
 
         private void pictureBox2_Click(object sender, EventArgs e)
+        {
+
+        }
+
+        private void pictureBox1_Click(object sender, EventArgs e)
+        {
+
+        }
+
+        private void gradientPanel2_Paint(object sender, PaintEventArgs e)
         {
 
         }

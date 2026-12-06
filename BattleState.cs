@@ -90,7 +90,7 @@ namespace Test
     }
 
     // Things the engine reports so the windows can animate them, in the order they happened.
-    public enum BattleEventType { SwitchIn, SwitchOut, MoveUsed, Damage, Faint, Burn, Poison, Paralyze, Sleep, Effectiveness }
+    public enum BattleEventType { SwitchIn, SwitchOut, MoveUsed, Damage, Faint, Burn, Poison, Paralyze, Sleep, Effectiveness, Weather }
 
     public class BattleEvent
     {
@@ -100,6 +100,7 @@ namespace Test
         public int Amount { get; set; }            // damage dealt (Damage)
         public bool Heavy { get; set; }            // big hit: use the heavy impact animation (Damage)
         public string Text { get; set; } = "";     // dialogue line to show
+        public string Weather { get; set; } = "";  // the new weather for a Weather event: "Rain", "Sun", "Sandstorm" or "Hail"
         public MonView Mon { get; set; } = new();  // that Pokémon right after the event (sprite id, name, HP, moves)
     }
 
@@ -110,6 +111,7 @@ namespace Test
         public MonView Client { get; set; } = new();
         public string Log { get; set; } = "";     // optional text for rtxtDialogue
         public bool Over { get; set; }            // battle finished: lock the buttons
+        public string Weather { get; set; } = ""; // weather on the field right now ("" = clear); keeps the weather picture in sync
         public bool HostMustSwitch { get; set; }    // the host's Pokémon fainted: only they act now, and only by choosing a replacement
         public bool ClientMustSwitch { get; set; }  // same for the client
         public List<BattleEvent> Events { get; set; } = new();   // what to animate, in order, before showing the final state
