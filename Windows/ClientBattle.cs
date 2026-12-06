@@ -233,6 +233,22 @@ namespace Test.Windows
                 ApplyView(asHost ? st.Host : st.Client, asHost ? st.Client : st.Host);
                 if (st.Log.Length > 0) Log(st.Log);
                 if (st.Over) EndBattleUi();
+                else
+                {
+                    bool mustSwitch = asHost ? st.HostMustSwitch : st.ClientMustSwitch;
+                    bool foeMustSwitch = asHost ? st.ClientMustSwitch : st.HostMustSwitch;
+                    if (mustSwitch)            // our Pokémon fainted: Swap is the only thing we can do
+                    {
+                        SetActionsEnabled(false);
+                        btnSwap.Enabled = true;
+                        Log("Choose your next Pokémon!");
+                    }
+                    else if (foeMustSwitch)    // theirs fainted: wait for their pick, nobody moves
+                    {
+                        SetActionsEnabled(false);
+                        Log("Waiting for the opponent to choose their next Pokémon...");
+                    }
+                }
             }
             finally { animLock.Release(); }
         }

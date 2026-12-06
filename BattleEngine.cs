@@ -354,6 +354,22 @@ namespace Test
             //client.switchInPosition = new Point(100, 100); // TODO: Set actual position
             return true;
         }
+        /// <summary>
+        /// Replacement right after a faint: sends the chosen party member in immediately, outside of any turn,
+        /// so nobody gets to move in between. Same follow-ups as a normal switch (hazards, abilities).
+        /// </summary>
+        public static bool ForcedSwitch(PlyerClient client, PlyerClient foe)
+        {
+            if (!switchIn(client)) return false;
+            EntryHazards(client);
+            AbilityCheck(client, foe);
+            return true;
+        }
+
+        /// <summary>A client whose active Pokemon fainted but who still has Pokemon left, so a replacement is owed.</summary>
+        public static bool NeedsReplacement(PlyerClient c) =>
+            c != null && c.currentMonFainted && !c.teamFainted;
+
         public static void switchOut(Field currentField)
         {
 

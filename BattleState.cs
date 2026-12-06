@@ -110,6 +110,8 @@ namespace Test
         public MonView Client { get; set; } = new();
         public string Log { get; set; } = "";     // optional text for rtxtDialogue
         public bool Over { get; set; }            // battle finished: lock the buttons
+        public bool HostMustSwitch { get; set; }    // the host's Pokémon fainted: only they act now, and only by choosing a replacement
+        public bool ClientMustSwitch { get; set; }  // same for the client
         public List<BattleEvent> Events { get; set; } = new();   // what to animate, in order, before showing the final state
     }
 

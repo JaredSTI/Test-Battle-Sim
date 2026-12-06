@@ -189,7 +189,11 @@ namespace Test.Windows
             if (Opponent == null) { Log("Waiting for the opponent..."); return; }
 
             SetActionsEnabled(false);
-            if (!Submit(player, new ActionMsg { Type = type, Slot = slot })) SetActionsEnabled(true);
+            if (!Submit(player, new ActionMsg { Type = type, Slot = slot }))
+            {
+                SetActionsEnabled(true);
+                if (replaceHost) { SetActionsEnabled(false); btnSwap.Enabled = true; }   // still owe a replacement: Swap only
+            }
         }
 
         // Checks one player's choice and stores it on their PlyerClient (what BattleEngine.ExecuteTurn reads).
@@ -198,6 +202,14 @@ namespace Test.Windows
         {
             if (over) return false;
             bool isHostPlayer = who == player;
+
+            // A Pokémon fainted: the turn is over. Only the owner may act, and only to pick a replacement.
+            if (replaceHost || replaceClient)
+            {
+                if (a.Type != ActionType.Forfeit) return SubmitReplacement(who, a);
+                replaceHost = replaceClient = false;   // forfeit ends the battle, fall through to the normal path
+            }
+
             if (isHostPlayer ? hostActed : clientActed) return true;   // already chose this turn: ignore the repeat
 
             if (a.Type == ActionType.Move)
@@ -227,6 +239,48 @@ namespace Test.Windows
             return true;
         }
 
+        // ---- forced replacement after a faint ----
+        bool replaceHost, replaceClient;   // who still has to choose a Pokémon before the next turn can start
+
+        // Called after a turn: whoever's Pokémon fainted gets a replacement right away. With only one Pokémon
+        // left there is nothing to choose, so it goes in at once; otherwise that player is asked (flags set).
+        void RequireReplacements(PlyerClient opp)
+        {
+            foreach (var c in new[] { player, opp })
+            {
+                if (!BattleEngine.NeedsReplacement(c)) continue;
+                var party = c.currentTeam?.party ?? Array.Empty<Pkmon>();
+                var live = Enumerable.Range(0, party.Length).Where(i => party[i] != null && !party[i].IsFainted).ToList();
+                if (live.Count == 1)
+                {
+                    c.TargetIndex = live[0];
+                    BattleEngine.ForcedSwitch(c, c == player ? opp : player);
+                }
+            }
+            replaceHost = BattleEngine.NeedsReplacement(player);
+            replaceClient = BattleEngine.NeedsReplacement(opp);
+        }
+
+        // A player's replacement choice. Runs immediately; no moves from either side happen in between.
+        bool SubmitReplacement(PlyerClient who, ActionMsg a)
+        {
+            bool isHostPlayer = who == player;
+            if (!(isHostPlayer ? replaceHost : replaceClient)) return false;   // not your call right now
+            if (a.Type != ActionType.Switch) return false;
+
+            var party = who.currentTeam?.party;
+            if (party == null || a.Slot < 0 || a.Slot >= party.Length) return false;
+            if (party[a.Slot] == null || party[a.Slot].IsFainted) return false;
+
+            var foe = isHostPlayer ? Opponent : player;
+            who.TargetIndex = a.Slot;
+            if (foe == null || !BattleEngine.ForcedSwitch(who, foe)) return false;
+
+            if (isHostPlayer) replaceHost = false; else replaceClient = false;
+            Fire(PushState());
+            return true;
+        }
+
         async Task ResolveTurn()
         {
             var opp = Opponent;
@@ -243,6 +297,7 @@ namespace Test.Windows
                     : winner == player ? "Battle over: the host wins!"
                     : "Battle over: the client wins!";
             }
+            else RequireReplacements(opp);   // a faint ends the turn: replacement first, then a fresh turn
             await PushState(log);            // updates both windows and unlocks their buttons
         }
 
@@ -262,6 +317,8 @@ namespace Test.Windows
                 Client = MonView.From(other.currentMon),
                 Log = log,
                 Over = over,
+                HostMustSwitch = replaceHost,
+                ClientMustSwitch = replaceClient,
                 Events = events,
             };
             await Session.BroadcastAsync("STATE|" + JsonSerializer.Serialize(state, Wire.Opts));   // the client starts animating
@@ -374,6 +431,22 @@ namespace Test.Windows
                 ApplyView(asHost ? st.Host : st.Client, asHost ? st.Client : st.Host);
                 if (st.Log.Length > 0) Log(st.Log);
                 if (st.Over) EndBattleUi();
+                else
+                {
+                    bool mustSwitch = asHost ? st.HostMustSwitch : st.ClientMustSwitch;
+                    bool foeMustSwitch = asHost ? st.ClientMustSwitch : st.HostMustSwitch;
+                    if (mustSwitch)            // our Pokémon fainted: Swap is the only thing we can do
+                    {
+                        SetActionsEnabled(false);
+                        btnSwap.Enabled = true;
+                        Log("Switch-in test");
+                    }
+                    else if (foeMustSwitch)    // theirs fainted: wait for their pick, nobody moves
+                    {
+                        SetActionsEnabled(false);
+                        Log("Waiting...");
+                    }
+                }
             }
             finally { animLock.Release(); }
         }
