@@ -129,12 +129,23 @@ namespace Test
             public string Name = "", Type = "", Category = "";
             public int Power, Accuracy, PP, Priority, StatusEffectChance;
             public bool HasStatusEffect, Burn, Poison, Paralyze, Confuse, Freeze, Sleep, OtherEffect;
-            // Move.*Stage are bools: true when the move changes that stage at all
-            public bool AtkStage, DefStage, SpAStage, SpDStage, SpeedStage, EvasionStage;
+            // stage changes in stages (+2, -1 ...): the user's own, then the target's (Opp*)
+            public int AtkStage, DefStage, SpAStage, SpDStage, SpeedStage, EvasionStage, AccuracyStage;
+            public int OppAtkStage, OppDefStage, OppSpAStage, OppSpDStage, OppSpeedStage, OppEvasionStage, OppAccuracyStage;
 
             public Move ToMove() => new Move(Name, Power, Accuracy, Type, PP, Category, Priority,
                 HasStatusEffect, StatusEffectChance, Burn, Poison, Paralyze, Confuse, Freeze, Sleep,
-                AtkStage, DefStage, SpAStage, SpDStage, SpeedStage, EvasionStage, OtherEffect);
+                AtkStage, DefStage, SpAStage, SpDStage, SpeedStage, EvasionStage, OtherEffect)
+            {
+                AccuracyStage = AccuracyStage,
+                OppAtkStage = OppAtkStage,
+                OppDefStage = OppDefStage,
+                OppSpAStage = OppSpAStage,
+                OppSpDStage = OppSpDStage,
+                OppSpeedStage = OppSpeedStage,
+                OppEvasionStage = OppEvasionStage,
+                OppAccuracyStage = OppAccuracyStage,
+            };
         }
 
         static Dictionary<string, MoveRow> LoadMoveRows()
@@ -174,12 +185,20 @@ namespace Test
                     Freeze = Flag("isFreeze"),
                     Sleep = Flag("isSleep"),
                     OtherEffect = Flag("hasOtherSpecialEffect"),
-                    AtkStage = Flag("AtkStage"),
-                    DefStage = Flag("DefStage"),
-                    SpAStage = Flag("SpAStage"),
-                    SpDStage = Flag("SpDStage"),
-                    SpeedStage = Flag("SpeedStage"),
-                    EvasionStage = Flag("EvasionStage"),
+                    AtkStage = Int("AtkStage"),
+                    DefStage = Int("DefStage"),
+                    SpAStage = Int("SpAStage"),
+                    SpDStage = Int("SpDStage"),
+                    SpeedStage = Int("SpeedStage"),
+                    EvasionStage = Int("EvasionStage"),
+                    AccuracyStage = Int("AccuracyStage"),
+                    OppAtkStage = Int("OppAtkStage"),
+                    OppDefStage = Int("OppDefStage"),
+                    OppSpAStage = Int("OppSpAStage"),
+                    OppSpDStage = Int("OppSpDStage"),
+                    OppSpeedStage = Int("OppSpeedStage"),
+                    OppEvasionStage = Int("OppEvasionStage"),
+                    OppAccuracyStage = Int("OppAccuracyStage"),
                 };
                 map[m.Name] = m;
             }

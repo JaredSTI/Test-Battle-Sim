@@ -99,7 +99,7 @@ namespace Test
             return list;
         }
 
-        private static void Emit(BattleEventType type, PlyerClient who, int amount = 0, string text = "", bool heavy = false, string weather = "")
+        private static void Emit(BattleEventType type, PlyerClient who, int amount = 0, string text = "", bool heavy = false, string weather = "", string move = "")
         {
             pendingEvents.Add(new BattleEvent
             {
@@ -109,6 +109,7 @@ namespace Test
                 Heavy = heavy,
                 Text = text,
                 Weather = weather,
+                Move = move,
                 Mon = who.currentMon != null ? MonView.From(who.currentMon) : new MonView(),
             });
         }
@@ -243,7 +244,7 @@ namespace Test
 
         private static int GetEffectiveSpeed(PlyerClient client)
         {
-            int speed = client.currentMon?.Speed ?? 0;
+            int speed = ApplyStage(client.currentMon?.Speed ?? 0, client.currentMon?.SpeedStage ?? 0);
             if (client.IsParalyzed) speed /= 4;   // Gen III: paralysis quarters Speed (halved only from Gen VII)
             return speed;                          // TODO: speed stages, Choice Scarf-like items, abilities
         }
@@ -262,7 +263,7 @@ namespace Test
             var move = attackerClient.currentMove;
             if (attacker == null || defender == null || move == null) return;
 
-            Emit(BattleEventType.MoveUsed, attackerClient, text: $"{attacker.Name} used {move.Name}!");
+            Emit(BattleEventType.MoveUsed, attackerClient, text: $"{attacker.Name} used {move.Name}!", move: move.Name);
 
             // Weather moves (Rain Dance, Sunny Day, Sandstorm, Hail): replace the weather, which then lasts until replaced again
             string? moveWeather = WeatherFromMove(move.Name);
@@ -272,6 +273,9 @@ namespace Test
                     Emit(BattleEventType.MoveUsed, attackerClient, text: "But it failed!");   // that weather is already active
                 return;
             }
+
+            // Status moves that only change stats (Swords Dance, Growl, ...) have nothing else to do
+            if (move.Power <= 0) ApplyMoveStages(move, attackerClient, defenderClient, hit: true);
 
             // TODO: beforeMove, tryMove (paralysis/sleep/flinch), prepareMove (charging), accuracy/Protect,
             //       AfterMove (status, recoil), AfterMoveSecondary (secondary effects, abilities)
@@ -308,10 +312,96 @@ namespace Test
                 if (eff >= 20) Emit(BattleEventType.Effectiveness, defenderClient, text: "It's super effective!");
                 else if (eff == 0) Emit(BattleEventType.Effectiveness, defenderClient, text: $"It doesn't affect {defender.Name}...");
                 else if (eff <= 5) Emit(BattleEventType.Effectiveness, defenderClient, text: "It's not very effective...");
+
+                // stat drops / boosts that come with a damaging move (Psychic, Overheat, Ancientpower, ...)
+                ApplyMoveStages(move, attackerClient, defenderClient, hit: eff != 0);
             }
 
             // Explosion / Selfdestruct: the user faints even if the target was immune
             if (IsSelfDestructLike(move)) attacker.CurrentHP = 0;
+        }
+
+        // ------------------------------------------------------------------
+        //  Stat stages from moves (amounts come from the Moves table: Atk/Def/SpA/SpD/Speed/Evasion/Accuracy for the
+        //  user, Opp* for the target). Each group that really changes emits one StatChange event (dialogue + icons).
+        // ------------------------------------------------------------------
+
+        static readonly (string Label, Func<Pkmon, int> Get, Action<Pkmon, int> Set)[] StatTable =
+        {
+            ("Attack",      m => m.AtkStage,      (m, v) => m.AtkStage = v),
+            ("Defense",     m => m.DefStage,      (m, v) => m.DefStage = v),
+            ("Sp. Atk",     m => m.SpAStage,      (m, v) => m.SpAStage = v),
+            ("Sp. Def",     m => m.SpDStage,      (m, v) => m.SpDStage = v),
+            ("Speed",       m => m.SpeedStage,    (m, v) => m.SpeedStage = v),
+            ("evasiveness", m => m.EvasionStage,  (m, v) => m.EvasionStage = v),
+            ("accuracy",    m => m.AccuracyStage, (m, v) => m.AccuracyStage = v),
+        };
+
+        // The DB has no chance column for these, so: damaging moves that drop the TARGET's stats default to 10%
+        // (override per move here); a user's own drops (Overheat, Superpower) always happen; own boosts on a damaging
+        // move (Metal Claw, Steel Wing, Ancientpower) are 10%. Pure status moves always apply.
+        static readonly Dictionary<string, int> StageChanceOverride = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Mud-Slap"] = 100,
+            ["Octazooka"] = 50,
+            ["Crunch"] = 20,
+            ["Shadow Ball"] = 20,
+            ["Crush Claw"] = 50,
+            ["Iron Tail"] = 30,
+            ["Rock Smash"] = 50,
+        };
+
+        private static void ApplyMoveStages(Move move, PlyerClient attackerClient, PlyerClient defenderClient, bool hit)
+        {
+            bool damaging = move.Power > 0;
+            var rng = attackerClient.Rng ?? Random.Shared;
+
+            var own = move.SelfStages;
+            if (own.Any(d => d != 0))
+            {
+                int chance = !damaging ? 100 : own.Any(d => d > 0) ? 10 : 100;
+                if (rng.Next(100) < chance) ApplyStages(attackerClient, own);
+            }
+
+            var opp = move.OppStages;
+            if (hit && opp.Any(d => d != 0))
+            {
+                int chance = !damaging ? 100
+                    : StageChanceOverride.TryGetValue(move.Name ?? "", out int c) ? c
+                    : move.StatusEffectChance > 0 ? move.StatusEffectChance : 10;
+                if (rng.Next(100) < chance) ApplyStages(defenderClient, opp);
+            }
+        }
+
+        private static void ApplyStages(PlyerClient target, int[] deltas)
+        {
+            var mon = target.currentMon;
+            if (mon == null || mon.CurrentHP <= 0) return;
+
+            var upLines = new List<string>();
+            var downLines = new List<string>();
+            var blocked = new List<string>();
+
+            for (int i = 0; i < StatTable.Length; i++)
+            {
+                int d = deltas[i];
+                if (d == 0) continue;
+
+                var (label, get, set) = StatTable[i];
+                int cur = get(mon);
+                if (d > 0 && cur >= 6) { blocked.Add($"{mon.Name}'s {label} won't go any higher!"); continue; }
+                if (d < 0 && cur <= -6) { blocked.Add($"{mon.Name}'s {label} won't go any lower!"); continue; }
+
+                int now = Math.Clamp(cur + d, -6, 6);
+                set(mon, now);
+                int size = Math.Abs(now - cur);
+                if (d > 0) upLines.Add($"{mon.Name}'s {label} {(size >= 3 ? "rose drastically!" : size == 2 ? "sharply rose!" : "rose!")}");
+                else downLines.Add($"{mon.Name}'s {label} {(size >= 3 ? "severely fell!" : size == 2 ? "harshly fell!" : "fell!")}");
+            }
+
+            if (upLines.Count > 0) Emit(BattleEventType.StatChange, target, upLines.Count, string.Join("\n", upLines));
+            if (downLines.Count > 0) Emit(BattleEventType.StatChange, target, -downLines.Count, string.Join("\n", downLines));
+            foreach (var line in blocked) Emit(BattleEventType.MoveUsed, target, text: line);
         }
 
         private static void ResolveEndOfTurnEffects(PlyerClient p1, PlyerClient p2, Field currentField)
@@ -466,7 +556,7 @@ namespace Test
         private static void ResetStages(Pkmon mon)
         {
             if (mon == null) return;
-            mon.AtkStage = mon.DefStage = mon.SpAStage = mon.SpDStage = mon.EvasionStage = 0;
+            mon.AtkStage = mon.DefStage = mon.SpAStage = mon.SpDStage = mon.EvasionStage = mon.AccuracyStage = mon.SpeedStage = 0;
         }
 
         // Gen III: category is decided by the move's TYPE, not per-move.

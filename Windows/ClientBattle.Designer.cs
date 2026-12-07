@@ -41,28 +41,36 @@
             enemyBallSprite = new PictureBox();
             picEnemySprite = new PictureBox();
             panelEnemy = new GradientPanel();
-            picEnemyType = new PixelPictureBox();
+            picEnemyType2 = new PixelPictureBox();
             lblEnemyHP = new Label();
             hpEnemy = new ProgressBar();
             lblEnemyName = new Label();
             panelPlayer = new GradientPanel();
-            lblPlayerName = new Label();
-            hpPlayer = new ProgressBar();
+            picOwnType = new PixelPictureBox();
             lblPlayerHp = new Label();
-            picPlayerType = new PixelPictureBox();
+            hpPlayer = new ProgressBar();
+            lblPlayerName = new Label();
             picOwnSprite = new PictureBox();
             bgBattlefield = new PictureBox();
+            enemyStatChange = new PictureBox();
+            ownStatChange = new PictureBox();
+            picOwnType2 = new PixelPictureBox();
+            picEnemyType = new PixelPictureBox();
             panel1.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)weatherBox).BeginInit();
             ((System.ComponentModel.ISupportInitialize)ownBallSprite).BeginInit();
             ((System.ComponentModel.ISupportInitialize)enemyBallSprite).BeginInit();
             ((System.ComponentModel.ISupportInitialize)picEnemySprite).BeginInit();
             panelEnemy.SuspendLayout();
-            ((System.ComponentModel.ISupportInitialize)picEnemyType).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)picEnemyType2).BeginInit();
             panelPlayer.SuspendLayout();
-            ((System.ComponentModel.ISupportInitialize)picPlayerType).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)picOwnType).BeginInit();
             ((System.ComponentModel.ISupportInitialize)picOwnSprite).BeginInit();
             ((System.ComponentModel.ISupportInitialize)bgBattlefield).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)enemyStatChange).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)ownStatChange).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)picOwnType2).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)picEnemyType).BeginInit();
             SuspendLayout();
             // 
             // panel1
@@ -188,6 +196,7 @@
             panelEnemy.BackColor = Color.FromArgb(255, 249, 245);
             panelEnemy.ColorBottom = Color.Empty;
             panelEnemy.ColorTop = Color.Empty;
+            panelEnemy.Controls.Add(picEnemyType2);
             panelEnemy.Controls.Add(picEnemyType);
             panelEnemy.Controls.Add(lblEnemyHP);
             panelEnemy.Controls.Add(hpEnemy);
@@ -198,14 +207,14 @@
             panelEnemy.Size = new Size(353, 80);
             panelEnemy.TabIndex = 4;
             // 
-            // picEnemyType
+            // picEnemyType2
             // 
-            picEnemyType.Image = Properties.Resources.Dark;
-            picEnemyType.Location = new Point(301, 16);
-            picEnemyType.Name = "picEnemyType";
-            picEnemyType.Size = new Size(34, 15);
-            picEnemyType.TabIndex = 3;
-            picEnemyType.TabStop = false;
+            picEnemyType2.Image = Properties.Resources.Dark;
+            picEnemyType2.Location = new Point(301, 16);
+            picEnemyType2.Name = "picEnemyType2";
+            picEnemyType2.Size = new Size(34, 15);
+            picEnemyType2.TabIndex = 3;
+            picEnemyType2.TabStop = false;
             // 
             // lblEnemyHP
             // 
@@ -240,7 +249,8 @@
             panelPlayer.BackColor = Color.FromArgb(255, 249, 245);
             panelPlayer.ColorBottom = Color.Empty;
             panelPlayer.ColorTop = Color.Empty;
-            panelPlayer.Controls.Add(picPlayerType);
+            panelPlayer.Controls.Add(picOwnType);
+            panelPlayer.Controls.Add(picOwnType2);
             panelPlayer.Controls.Add(lblPlayerHp);
             panelPlayer.Controls.Add(hpPlayer);
             panelPlayer.Controls.Add(lblPlayerName);
@@ -250,15 +260,23 @@
             panelPlayer.Size = new Size(353, 80);
             panelPlayer.TabIndex = 1;
             // 
-            // lblPlayerName
+            // picOwnType
             // 
-            lblPlayerName.AutoSize = true;
-            lblPlayerName.Font = new Font("Segoe UI", 12F, FontStyle.Bold, GraphicsUnit.Point, 0);
-            lblPlayerName.Location = new Point(16, 10);
-            lblPlayerName.Name = "lblPlayerName";
-            lblPlayerName.Size = new Size(127, 21);
-            lblPlayerName.TabIndex = 1;
-            lblPlayerName.Text = "NameAndLevel";
+            picOwnType.Image = Properties.Resources.Fire;
+            picOwnType.Location = new Point(261, 16);
+            picOwnType.Name = "picOwnType";
+            picOwnType.Size = new Size(34, 15);
+            picOwnType.TabIndex = 3;
+            picOwnType.TabStop = false;
+            // 
+            // lblPlayerHp
+            // 
+            lblPlayerHp.AutoSize = true;
+            lblPlayerHp.Location = new Point(281, 60);
+            lblPlayerHp.Name = "lblPlayerHp";
+            lblPlayerHp.Size = new Size(54, 15);
+            lblPlayerHp.TabIndex = 2;
+            lblPlayerHp.Text = "100 / 100";
             // 
             // hpPlayer
             // 
@@ -270,23 +288,15 @@
             hpPlayer.TabIndex = 0;
             hpPlayer.Value = 100;
             // 
-            // lblPlayerHp
+            // lblPlayerName
             // 
-            lblPlayerHp.AutoSize = true;
-            lblPlayerHp.Location = new Point(281, 60);
-            lblPlayerHp.Name = "lblPlayerHp";
-            lblPlayerHp.Size = new Size(54, 15);
-            lblPlayerHp.TabIndex = 2;
-            lblPlayerHp.Text = "100 / 100";
-            // 
-            // picPlayerType
-            // 
-            picPlayerType.Image = Properties.Resources.Fire;
-            picPlayerType.Location = new Point(301, 16);
-            picPlayerType.Name = "picPlayerType";
-            picPlayerType.Size = new Size(34, 15);
-            picPlayerType.TabIndex = 3;
-            picPlayerType.TabStop = false;
+            lblPlayerName.AutoSize = true;
+            lblPlayerName.Font = new Font("Segoe UI", 12F, FontStyle.Bold, GraphicsUnit.Point, 0);
+            lblPlayerName.Location = new Point(16, 10);
+            lblPlayerName.Name = "lblPlayerName";
+            lblPlayerName.Size = new Size(127, 21);
+            lblPlayerName.TabIndex = 1;
+            lblPlayerName.Text = "NameAndLevel";
             // 
             // picOwnSprite
             // 
@@ -305,12 +315,48 @@
             bgBattlefield.TabStop = false;
             bgBattlefield.Visible = false;
             // 
+            // enemyStatChange
+            // 
+            enemyStatChange.Location = new Point(502, 115);
+            enemyStatChange.Name = "enemyStatChange";
+            enemyStatChange.Size = new Size(90, 93);
+            enemyStatChange.TabIndex = 9;
+            enemyStatChange.TabStop = false;
+            // 
+            // ownStatChange
+            // 
+            ownStatChange.Location = new Point(320, 256);
+            ownStatChange.Name = "ownStatChange";
+            ownStatChange.Size = new Size(90, 93);
+            ownStatChange.TabIndex = 10;
+            ownStatChange.TabStop = false;
+            // 
+            // picOwnType2
+            // 
+            picOwnType2.Image = Properties.Resources.Fire;
+            picOwnType2.Location = new Point(301, 16);
+            picOwnType2.Name = "picOwnType2";
+            picOwnType2.Size = new Size(34, 15);
+            picOwnType2.TabIndex = 4;
+            picOwnType2.TabStop = false;
+            // 
+            // picEnemyType
+            // 
+            picEnemyType.Image = Properties.Resources.Dark;
+            picEnemyType.Location = new Point(261, 16);
+            picEnemyType.Name = "picEnemyType";
+            picEnemyType.Size = new Size(34, 15);
+            picEnemyType.TabIndex = 4;
+            picEnemyType.TabStop = false;
+            // 
             // ClientBattle
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
             BackColor = SystemColors.ActiveBorder;
             ClientSize = new Size(900, 679);
+            Controls.Add(ownStatChange);
+            Controls.Add(enemyStatChange);
             Controls.Add(panelEnemy);
             Controls.Add(picEnemySprite);
             Controls.Add(enemyBallSprite);
@@ -330,12 +376,16 @@
             ((System.ComponentModel.ISupportInitialize)picEnemySprite).EndInit();
             panelEnemy.ResumeLayout(false);
             panelEnemy.PerformLayout();
-            ((System.ComponentModel.ISupportInitialize)picEnemyType).EndInit();
+            ((System.ComponentModel.ISupportInitialize)picEnemyType2).EndInit();
             panelPlayer.ResumeLayout(false);
             panelPlayer.PerformLayout();
-            ((System.ComponentModel.ISupportInitialize)picPlayerType).EndInit();
+            ((System.ComponentModel.ISupportInitialize)picOwnType).EndInit();
             ((System.ComponentModel.ISupportInitialize)picOwnSprite).EndInit();
             ((System.ComponentModel.ISupportInitialize)bgBattlefield).EndInit();
+            ((System.ComponentModel.ISupportInitialize)enemyStatChange).EndInit();
+            ((System.ComponentModel.ISupportInitialize)ownStatChange).EndInit();
+            ((System.ComponentModel.ISupportInitialize)picOwnType2).EndInit();
+            ((System.ComponentModel.ISupportInitialize)picEnemyType).EndInit();
             ResumeLayout(false);
         }
 
@@ -350,7 +400,7 @@
         private Button btnFirstAttack;
         private Button btnSwap;
         private GradientPanel panelEnemy;
-        private PixelPictureBox picEnemyType;
+        private PixelPictureBox picEnemyType2;
         private Label lblEnemyHP;
         private ProgressBar hpEnemy;
         private Label lblEnemyName;
@@ -359,11 +409,15 @@
         private PictureBox ownBallSprite;
         private PictureBox weatherBox;
         private GradientPanel panelPlayer;
-        private PixelPictureBox picPlayerType;
+        private PixelPictureBox picOwnType;
         private Label lblPlayerHp;
         private ProgressBar hpPlayer;
         private Label lblPlayerName;
         private PictureBox picOwnSprite;
         private PictureBox bgBattlefield;
+        private PictureBox enemyStatChange;
+        private PictureBox ownStatChange;
+        private PixelPictureBox picOwnType2;
+        private PixelPictureBox picEnemyType;
     }
 }

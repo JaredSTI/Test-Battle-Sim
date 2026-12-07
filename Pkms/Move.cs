@@ -23,17 +23,32 @@ namespace Test.Pkms
         public bool isFreeze { get; set; }
         public bool isSleep { get; set; }
 
-        public bool AtkStage { get; set; }
-        public bool DefStage { get; set; }
-        public bool SpAStage { get; set; }
-        public bool SpDStage { get; set; }
-        public bool SpeedStage { get; set; }
-        public bool EvasionStage { get; set; }
+        // Stage change this move applies to the USER (e.g. Swords Dance: AtkStage = +2). 0 = unchanged.
+        public int AtkStage { get; set; }
+        public int DefStage { get; set; }
+        public int SpAStage { get; set; }
+        public int SpDStage { get; set; }
+        public int SpeedStage { get; set; }
+        public int EvasionStage { get; set; }
+        public int AccuracyStage { get; set; }
+
+        // Stage change this move applies to the TARGET (e.g. Growl: OppAtkStage = -1).
+        public int OppAtkStage { get; set; }
+        public int OppDefStage { get; set; }
+        public int OppSpAStage { get; set; }
+        public int OppSpDStage { get; set; }
+        public int OppSpeedStage { get; set; }
+        public int OppEvasionStage { get; set; }
+        public int OppAccuracyStage { get; set; }
+
+        // Same order as the engine's stat table: Atk, Def, SpA, SpD, Speed, Evasion, Accuracy
+        public int[] SelfStages => new[] { AtkStage, DefStage, SpAStage, SpDStage, SpeedStage, EvasionStage, AccuracyStage };
+        public int[] OppStages => new[] { OppAtkStage, OppDefStage, OppSpAStage, OppSpDStage, OppSpeedStage, OppEvasionStage, OppAccuracyStage };
 
         public bool hasOtherSpecialEffect { get; set; }
 
         public Move(string Name, int Power, int Accuracy, string Type, int PP, string Category, int Priority, bool hasStatusEffect, int StatusEffectChance, bool isBurn, bool isPoison, bool isParalyze, bool isConfuse, bool isFreeze,
-            bool isSleep, bool AtkStage, bool DefStage, bool SpAStage, bool SpDStage, bool SpeedStage, bool EvasionStage, bool hasOtherSpecialEffect)
+            bool isSleep, int AtkStage, int DefStage, int SpAStage, int SpDStage, int SpeedStage, int EvasionStage, bool hasOtherSpecialEffect)
         {
             this.Name = Name; this.Power = Power; this.Accuracy = Accuracy; this.Type = Type; this.PP = PP;
             this.Category = Category; this.Priority = Priority;

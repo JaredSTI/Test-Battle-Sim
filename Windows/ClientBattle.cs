@@ -25,9 +25,9 @@ namespace Test.Windows
             InitializeComponent();
             this.session = session;
             Text = $"{session.LocalName} vs {session.RemoteName}";
-            Animations.SetBattlefield(bgBattlefield, weatherBox, null);   // sets up the layers; the host's background arrives with the first state
+            Animations.SetBattlefield(bgBattlefield, weatherBox, null);   // sets up the layers
 
-            // no grey placeholder squares: the sprites appear when the engine sends each lead out
+            // no grey placeholder square
             picOwnSprite.BackColor = picEnemySprite.BackColor = Color.Transparent;
             picOwnSprite.Visible = picEnemySprite.Visible = false;
 
@@ -89,9 +89,9 @@ namespace Test.Windows
             }
             else
             {
-                // Handle other messages as needed
+                // Handle other
             }
-            // TODO: handle the incoming message here
+            
         }
         // Sending: type tag + JSON (System.Text.Json writes compact JSON on one line by default)
         private async void SendMessage(string typeTag, object payload)
@@ -100,7 +100,7 @@ namespace Test.Windows
             await session.BroadcastAsync(message);
         }
 
-        // Sends our saved team (the Team Builder sets) to the host. The host validates it and builds the Pokémon itself.
+        // Sends our saved team to the host. 
         private async void SendTeam()
         {
             var sets = TeamLoader.ReadSavedSets();
@@ -119,9 +119,9 @@ namespace Test.Windows
         {
             if (TeamLoader.TryLoad(out var team))
             {
-                player.currentTeam = team;            // may warn about null, since out is Team?; use team! to silence it
-                player.currentMon = team!.party[0];  // lead Pokémon, so the engine has something to fight with
-                // no sprite yet: our lead appears through the engine's SwitchIn event when the battle starts
+                player.currentTeam = team;            
+                player.currentMon = team!.party[0];  
+                
             }
             else
             {
@@ -139,6 +139,8 @@ namespace Test.Windows
             Animations.LoadSprite(box, m.Id, own);
             box.Visible = m.CurrentHP > 0;
             (own ? lblPlayerName : lblEnemyName).Text = $"{m.Name}  Lv{m.Level}";
+            if (own) MonView.ShowTypes(picOwnType, picOwnType2, m.Type1, m.Type2);
+            else MonView.ShowTypes(picEnemyType, picEnemyType2, m.Type1, m.Type2);
             SetHp(own ? hpPlayer : hpEnemy, own ? lblPlayerHp : lblEnemyHP, m);   // for real-game style, show the enemy as a percent only
         }
 
@@ -162,7 +164,7 @@ namespace Test.Windows
             }
         }
 
-        // Snaps the window to the final state of a turn (also fixes anything an animation left out of date).
+        // Snapsto the final state of a turn
         void ApplyView(MonView own, MonView enemy)
         {
             ShowSide(true, own);
@@ -171,7 +173,7 @@ namespace Test.Windows
             SetActionsEnabled(true);
         }
 
-        // Plays what the ENGINE reported (BattleEngine.Emit), in order. Nothing here decides when to animate.
+        // Plays ENGINE, in order. No animate function.
         async Task PlayEvents(List<BattleEvent> events, bool asHost)
         {
             foreach (var ev in events)
@@ -195,13 +197,21 @@ namespace Test.Windows
 
                     case BattleEventType.MoveUsed:
                         Log(ev.Text);
-                        await Task.Delay(500);
+                        await Task.Delay(300);
+                        // move animation from attacker to defender (nothing plays if the move has no animation registered yet)
+                        if (!await Animations.PlayMoveAsync(ev.Move, box, own ? picEnemySprite : picOwnSprite))
+                            await Task.Delay(200);
                         break;
 
                     case BattleEventType.Damage:
                         Log(ev.Text);                      // empty for move damage; weather damage has a line
                         SetHp(own ? hpPlayer : hpEnemy, own ? lblPlayerHp : lblEnemyHP, ev.Mon);
                         await Animations.ImpactAsync(box, ev.Heavy);
+                        break;
+
+                    case BattleEventType.StatChange:        // stat boost / drop: dialogue + fading icon(s) beside the Pokémon
+                        Log(ev.Text);
+                        await Animations.StatChangeAsync(own ? ownStatChange : enemyStatChange, ev.Amount > 0, Math.Abs(ev.Amount));
                         break;
 
                     case BattleEventType.Weather:           // a weather move / ability changed the weather
@@ -267,7 +277,7 @@ namespace Test.Windows
         Button? forfeitBtn;
         Button[] MoveButtons => new[] { btnFirstAttack, btnSecondAttack, btnThirdAttack, btnFourthAttack };
 
-        // Same wiring in both windows; only the callback differs (host: Submit directly, client: send over the network).
+        // Same wiring in both windows callback differs (host: Submit directly, client: send over the network).
         void WireActionButtons(Action<ActionType, int> act)
         {
             var mb = MoveButtons;
@@ -290,7 +300,7 @@ namespace Test.Windows
                 menu.Show(btnSwap, new Point(0, btnSwap.Height));
             };
 
-            // no forfeit button in the designer yet, so create one next to Swap
+            // forfeit button.
             forfeitBtn = new Button { Text = "Forfeit", Location = new Point(499, 195), Size = new Size(191, 44) };
             forfeitBtn.Click += (_, _) =>
             {

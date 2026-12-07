@@ -6,7 +6,7 @@ using Test.Music;
 
 namespace Test.Animation
 {
-    public static class Animations
+    public static partial class Animations
     {
         public static void animationImpact(string type, Point position)
         {
@@ -52,7 +52,7 @@ namespace Test.Animation
             while (DateTime.UtcNow < end)
             {
                 ctrl.Location = new Point(
-                    origin.X + rng.Next(-intensity, intensity + 10),
+                    origin.X + rng.Next(-intensity, intensity * 5),
                     origin.Y); // Removed the random offset on Y
                 await Task.Delay(16);   // ~60 fps
             }
@@ -240,8 +240,101 @@ namespace Test.Animation
             box.Top = home;                                       // back at its home spot, ready for the next switch-in
         }
 
-        public static Task ImpactAsync(Control box, bool heavy) =>
-            ShakeAsync(box, heavy ? 12 : 5, heavy ? 500 : 250);
+        public static Task ImpactAsync(Control box, bool heavy)
+        {
+            BgPlayer.playAudio(Path.Combine(AppContext.BaseDirectory, "Audio", "Impact",
+                                            heavy ? "heavyhit.wav" : "normalhit.wav"));
+            return ShakeAsync(box, heavy ? 12 : 5, heavy ? 500 : 250);
+        }
+
+        // ---- Stat change icon ----
+        // statup.png / statdown.png (Sprites\icons) fade in next to the Pokémon, drift up (boost) or down (drop) and fade out.
+        // 'template' is ownStatChange / enemyStatChange; with count > 1 (several stats changed) extra icons appear side by side.
+        public const int StatChangeDurationMs = 1000;   // fade in + drift + fade out, total
+        const int StatChangeTravel = 28;                // pixels the icon drifts
+
+        public static async Task StatChangeAsync(PictureBox template, bool up, int count = 1, int durationMs = StatChangeDurationMs)
+        {
+            string path = Path.Combine(AppContext.BaseDirectory, "Sprites", "icons", up ? "statup.png" : "statdown.png");
+            if (count < 1 || template.Parent == null || !File.Exists(path)) return;
+
+            using var icon = Image.FromFile(path);
+            var oldImage = template.Image;
+            var home = template.Location;
+            bool wasVisible = template.Visible;
+
+            var boxes = new List<PictureBox> { template };
+            for (int i = 1; i < count; i++)
+            {
+                var extra = new PictureBox { Size = template.Size, Enabled = false };
+                template.Parent.Controls.Add(extra);
+                boxes.Add(extra);
+            }
+
+            for (int i = 0; i < boxes.Count; i++)
+            {
+                boxes[i].SizeMode = PictureBoxSizeMode.Zoom;
+                boxes[i].BackColor = Color.Transparent;
+                boxes[i].Location = new Point(home.X + i * (template.Width + 4), home.Y);
+                boxes[i].Image = null;
+                boxes[i].Visible = true;
+                boxes[i].BringToFront();
+            }
+            if (up)
+            {
+                BgPlayer.playAudio(Path.Combine(AppContext.BaseDirectory, "Audio", "Effects", "statup.mp3"));
+            }
+            else
+            {
+                BgPlayer.playAudio(Path.Combine(AppContext.BaseDirectory, "Audio", "Effects", "statdown.mp3"));
+            }
+            try
+            {
+                await TweenAsync(durationMs, t =>
+                {
+                    // 0..0.2 fade in, 0.2..0.6 fully visible, 0.6..1 fade out
+                    double alpha = t < 0.2 ? t / 0.2 : t > 0.6 ? (1 - t) / 0.4 : 1;
+                    int dy = (int)(StatChangeTravel * t) * (up ? -1 : 1);
+                    foreach (var b in boxes)
+                    {
+                        b.Top = home.Y + dy;
+                        var frame = WithAlpha(icon, b.Width, b.Height, alpha);
+                        var prev = b.Image;
+                        b.Image = frame;
+                        if (prev != null && prev != oldImage) prev.Dispose();
+                    }
+                });
+            }
+            finally
+            {
+                for (int i = 0; i < boxes.Count; i++)
+                {
+                    var prev = boxes[i].Image;
+                    boxes[i].Image = null;
+                    if (prev != null && prev != oldImage) prev.Dispose();
+                }
+                template.Image = oldImage;
+                template.Location = home;
+                template.Visible = wasVisible;
+                for (int i = 1; i < boxes.Count; i++) { template.Parent?.Controls.Remove(boxes[i]); boxes[i].Dispose(); }
+            }
+        }
+
+        // A copy of the icon, scaled to w x h and drawn with the given opacity (PictureBox has no opacity of its own).
+        private static Bitmap WithAlpha(Image src, int w, int h, double alpha)
+        {
+            var bmp = new Bitmap(Math.Max(1, w), Math.Max(1, h));
+            using var g = Graphics.FromImage(bmp);
+            var cm = new System.Drawing.Imaging.ColorMatrix { Matrix33 = (float)Math.Clamp(alpha, 0, 1) };
+            using var attrs = new System.Drawing.Imaging.ImageAttributes();
+            attrs.SetColorMatrix(cm);
+            g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+            // keep the icon's aspect ratio inside the box (SizeMode.Zoom would do this for a plain image)
+            double scale = Math.Min((double)w / src.Width, (double)h / src.Height);
+            int dw = (int)(src.Width * scale), dh = (int)(src.Height * scale);
+            g.DrawImage(src, new Rectangle((w - dw) / 2, (h - dh) / 2, dw, dh), 0, 0, src.Width, src.Height, GraphicsUnit.Pixel, attrs);
+            return bmp;
+        }
 
         // TODO: per-status art (burn / poison / paralyze / sleep); for now a small shake.
         public static Task StatusAsync(Control box, string status) => ShakeAsync(box, 2, 300);
@@ -327,9 +420,9 @@ namespace Test.Animation
             weather.BackColor = Color.Transparent;
             bg.Controls.Add(weather);
             weather.Dock = DockStyle.Fill;
-            weather.Visible = true;                              // it holds the sprites now; with no weather its image is just empty
+            weather.Visible = true;                              
 
-            foreach (var c in arena)                             // added in the old order, so the stacking order stays the same
+            foreach (var c in arena)                             
             {
                 c.Location = new Point(c.Left - bg.Left, c.Top - bg.Top);
                 weather.Controls.Add(c);
@@ -337,7 +430,7 @@ namespace Test.Animation
             form.ResumeLayout(true);
         }
 
-        // Shows a Pokémon in a PictureBox.
+        
         //   isOwn = true  -> back sprite  (Sprites\ani-back), for the player's own Pokémon (bottom-left)
         //   isOwn = false -> front sprite (Sprites\ani),      for the opponent's Pokémon (bottom-right)
         // The same call is used on both the host and the client window.

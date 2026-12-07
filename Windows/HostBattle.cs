@@ -20,10 +20,10 @@ namespace Test.Windows
         public BattleEngine Engine = new BattleEngine();
         PlyerClient player = new PlyerClient();
         readonly Field field = new();
-        string? battlefield;                        // this battle's random background (file in Sprites\battlefield)
-        bool hostActed, clientActed, over;          // who has chosen this turn / battle finished
-        bool started;                               // BattleStart has run (the leads have been sent out)
-        bool startRequested;                        // the host pressed Start (the battle begins once the opponent's team is in)
+        string? battlefield;                        // random background (file in Sprites\battlefield)
+        bool hostActed, clientActed, over;          // acted/finished flags for the current turn
+        bool started;                               // BattleStart run
+        bool startRequested;                        // the host pressed Start
         Button? startButton;
 
         // false: the battle waits for the host to press Start.  true: it begins as soon as both teams are in.
@@ -342,6 +342,8 @@ namespace Test.Windows
             Animations.LoadSprite(box, m.Id, own);
             box.Visible = m.CurrentHP > 0;
             (own ? lblPlayerName : lblEnemyName).Text = $"{m.Name}  Lv{m.Level}";
+            if (own) MonView.ShowTypes(picOwnType, picOwnType2, m.Type1, m.Type2);
+            else MonView.ShowTypes(picEnemyType, picEnemyType2, m.Type1, m.Type2);
             SetHp(own ? hpPlayer : hpEnemy, own ? lblPlayerHp : lblEnemyHP, m);   // for real-game style, show the enemy as a percent only
         }
 
@@ -398,13 +400,21 @@ namespace Test.Windows
 
                     case BattleEventType.MoveUsed:
                         Log(ev.Text);
-                        await Task.Delay(500);
+                        await Task.Delay(300);
+                        // move animation from attacker to defender (nothing plays if the move has no animation registered yet)
+                        if (!await Animations.PlayMoveAsync(ev.Move, box, own ? picEnemySprite : picOwnSprite))
+                            await Task.Delay(200);
                         break;
 
                     case BattleEventType.Damage:
                         Log(ev.Text);                      // empty for move damage; weather damage has a line
                         SetHp(own ? hpPlayer : hpEnemy, own ? lblPlayerHp : lblEnemyHP, ev.Mon);
                         await Animations.ImpactAsync(box, ev.Heavy);
+                        break;
+
+                    case BattleEventType.StatChange:        // stat boost / drop: dialogue + fading icon(s) beside the Pokémon
+                        Log(ev.Text);
+                        await Animations.StatChangeAsync(own ? ownStatChange : enemyStatChange, ev.Amount > 0, Math.Abs(ev.Amount));
                         break;
 
                     case BattleEventType.Weather:           // a weather move / ability changed the weather

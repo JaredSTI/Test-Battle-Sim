@@ -17,11 +17,13 @@ namespace Test.Pkms
         public int CurrentHP { get; set; }
         public int Atk { get; set; }
         public int Def { get; set; }
-        public int SpA{ get; set; }
+        public int SpA { get; set; }
         public int SpD { get; set; }
 
         public int Speed { get; set; }
         public int EvasionStage { get; set; }
+        public int AccuracyStage { get; set; }
+        public int SpeedStage { get; set; }
         public int AtkStage { get; set; }
         public int DefStage { get; set; }
         public int SpAStage { get; set; }

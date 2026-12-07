@@ -66,6 +66,39 @@ namespace Test
 
         const double ColorStrength = 0.70;   // 1 = solid type color, lower = more see-through (WinForms buttons can't do real alpha, so we blend with white)
 
+        // ---- type pictures (Sprites\types\<Type>.png) ----
+        static readonly Dictionary<string, Image?> TypeImageCache = new(StringComparer.OrdinalIgnoreCase);
+
+        static Image? GetTypeImage(string type)
+        {
+            if (!TypeImageCache.TryGetValue(type, out var img))
+            {
+                string path = Path.Combine(AppContext.BaseDirectory, "Sprites", "types", $"{type}.png");
+                img = File.Exists(path) ? Image.FromFile(path) : null;   // loaded once per type, shared, never disposed
+                TypeImageCache[type] = img;
+            }
+            return img;
+        }
+
+        static void SetTypeBox(PictureBox box, string type)
+        {
+            var img = string.IsNullOrWhiteSpace(type) ? null : GetTypeImage(type);
+            box.Image = img;
+            box.Visible = img != null;     // no type / no picture file: hide the box
+        }
+
+        // Shows a Pokémon's types in its two type boxes. Dual type: first type in 'first', second type in 'second'.
+        // Single type: the (only) type goes in 'second' (picOwnType2 / picEnemyType2) and 'first' is hidden.
+        public static void ShowTypes(PictureBox first, PictureBox second, string? type1, string? type2)
+        {
+            type1 ??= "";
+            bool dual = !string.IsNullOrWhiteSpace(type2)
+                        && !type2!.Equals("None", StringComparison.OrdinalIgnoreCase)
+                        && !type2.Equals(type1, StringComparison.OrdinalIgnoreCase);
+            SetTypeBox(first, dual ? type1 : "");
+            SetTypeBox(second, dual ? type2! : type1);
+        }
+
         // Colors a move button by its move type. Empty / unknown type (e.g. a "-" slot) restores the normal look.
         public static void ApplyMoveColor(Button b, string type)
         {
@@ -90,17 +123,18 @@ namespace Test
     }
 
     // Things the engine reports so the windows can animate them, in the order they happened.
-    public enum BattleEventType { SwitchIn, SwitchOut, MoveUsed, Damage, Faint, Burn, Poison, Paralyze, Sleep, Effectiveness, Weather }
+    public enum BattleEventType { SwitchIn, SwitchOut, MoveUsed, Damage, Faint, Burn, Poison, Paralyze, Sleep, Effectiveness, Weather, StatChange }
 
     public class BattleEvent
     {
         public BattleEventType Type { get; set; }
         public int PlayerId { get; set; }          // set by the engine: whose Pokémon
         public bool HostSide { get; set; }         // set by the host before sending, so each window can tell "mine" from "theirs"
-        public int Amount { get; set; }            // damage dealt (Damage)
+        public int Amount { get; set; }            // damage dealt (Damage); for StatChange: how many stats changed, + for boosts, - for drops
         public bool Heavy { get; set; }            // big hit: use the heavy impact animation (Damage)
         public string Text { get; set; } = "";     // dialogue line to show
         public string Weather { get; set; } = "";  // the new weather for a Weather event: "Rain", "Sun", "Sandstorm" or "Hail"
+        public string Move { get; set; } = "";     // name of the move being used (MoveUsed): picks its move animation
         public MonView Mon { get; set; } = new();  // that Pokémon right after the event (sprite id, name, HP, moves)
     }
 
