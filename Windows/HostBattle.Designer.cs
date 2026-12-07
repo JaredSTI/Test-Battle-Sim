@@ -28,7 +28,6 @@
         /// </summary>
         private void InitializeComponent()
         {
-            gradientPanel2 = new GradientPanel();
             weatherBox = new PictureBox();
             StartBtn = new Button();
             picOwnSprite = new PictureBox();
@@ -37,7 +36,6 @@
             lblPlayerHp = new Label();
             hpPlayer = new ProgressBar();
             lblPlayerName = new Label();
-            gradientPanel1 = new GradientPanel();
             ownBallSprite = new PictureBox();
             enemyBallSprite = new PictureBox();
             picEnemySprite = new PictureBox();
@@ -54,36 +52,23 @@
             btnSecondAttack = new Button();
             btnFirstAttack = new Button();
             rtxtDialogue = new RichTextBox();
-            gradientPanel2.SuspendLayout();
+            bgBattlefield = new PictureBox();
             ((System.ComponentModel.ISupportInitialize)weatherBox).BeginInit();
             ((System.ComponentModel.ISupportInitialize)picOwnSprite).BeginInit();
             panelPlayer.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)picPlayerType).BeginInit();
-            gradientPanel1.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)ownBallSprite).BeginInit();
             ((System.ComponentModel.ISupportInitialize)enemyBallSprite).BeginInit();
             ((System.ComponentModel.ISupportInitialize)picEnemySprite).BeginInit();
             panelEnemy.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)picEnemyType).BeginInit();
             panel1.SuspendLayout();
+            ((System.ComponentModel.ISupportInitialize)bgBattlefield).BeginInit();
             SuspendLayout();
-            // 
-            // gradientPanel2
-            // 
-            gradientPanel2.ColorBottom = Color.FromArgb(160, 90, 48);
-            gradientPanel2.ColorTop = Color.FromArgb(196, 122, 74);
-            gradientPanel2.Controls.Add(weatherBox);
-            gradientPanel2.Controls.Add(StartBtn);
-            gradientPanel2.Controls.Add(picOwnSprite);
-            gradientPanel2.Controls.Add(panelPlayer);
-            gradientPanel2.Location = new Point(1, 219);
-            gradientPanel2.Name = "gradientPanel2";
-            gradientPanel2.Size = new Size(898, 164);
-            gradientPanel2.TabIndex = 7;
             // 
             // weatherBox
             // 
-            weatherBox.Location = new Point(0, -221);
+            weatherBox.Location = new Point(0, 0);
             weatherBox.Name = "weatherBox";
             weatherBox.Size = new Size(898, 385);
             weatherBox.TabIndex = 8;
@@ -93,7 +78,7 @@
             // StartBtn
             // 
             StartBtn.Font = new Font("F1 2021 Display Regular 2", 35.9999962F, FontStyle.Bold, GraphicsUnit.Point, 0);
-            StartBtn.Location = new Point(367, 22);
+            StartBtn.Location = new Point(367, 229);
             StartBtn.Name = "StartBtn";
             StartBtn.Size = new Size(213, 135);
             StartBtn.TabIndex = 2;
@@ -103,7 +88,7 @@
             // 
             // picOwnSprite
             // 
-            picOwnSprite.Location = new Point(107, 4);
+            picOwnSprite.Location = new Point(117, 197);
             picOwnSprite.Name = "picOwnSprite";
             picOwnSprite.Size = new Size(193, 153);
             picOwnSprite.TabIndex = 0;
@@ -119,7 +104,7 @@
             panelPlayer.Controls.Add(hpPlayer);
             panelPlayer.Controls.Add(lblPlayerName);
             panelPlayer.CornerRadius = 15;
-            panelPlayer.Location = new Point(392, 43);
+            panelPlayer.Location = new Point(437, 245);
             panelPlayer.Name = "panelPlayer";
             panelPlayer.Size = new Size(353, 80);
             panelPlayer.TabIndex = 1;
@@ -161,20 +146,6 @@
             lblPlayerName.Size = new Size(127, 21);
             lblPlayerName.TabIndex = 1;
             lblPlayerName.Text = "NameAndLevel";
-            // 
-            // gradientPanel1
-            // 
-            gradientPanel1.ColorBottom = Color.FromArgb(255, 229, 192);
-            gradientPanel1.ColorTop = Color.FromArgb(253, 181, 160);
-            gradientPanel1.Controls.Add(ownBallSprite);
-            gradientPanel1.Controls.Add(enemyBallSprite);
-            gradientPanel1.Controls.Add(picEnemySprite);
-            gradientPanel1.Controls.Add(panelEnemy);
-            gradientPanel1.Location = new Point(1, -2);
-            gradientPanel1.Name = "gradientPanel1";
-            gradientPanel1.Size = new Size(898, 225);
-            gradientPanel1.TabIndex = 6;
-            gradientPanel1.Paint += gradientPanel1_Paint;
             // 
             // ownBallSprite
             // 
@@ -337,23 +308,37 @@
             rtxtDialogue.TabIndex = 1;
             rtxtDialogue.Text = " Dialogue box goes here";
             // 
+            // bgBattlefield
+            // 
+            bgBattlefield.Location = new Point(1, 0);
+            bgBattlefield.Name = "bgBattlefield";
+            bgBattlefield.Size = new Size(898, 385);
+            bgBattlefield.TabIndex = 9;
+            bgBattlefield.TabStop = false;
+            bgBattlefield.Visible = false;
+            // 
             // HostBattle
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
             ClientSize = new Size(900, 679);
-            Controls.Add(gradientPanel2);
-            Controls.Add(gradientPanel1);
+            Controls.Add(panelEnemy);
+            Controls.Add(picEnemySprite);
+            Controls.Add(enemyBallSprite);
+            Controls.Add(ownBallSprite);
+            Controls.Add(StartBtn);
+            Controls.Add(panelPlayer);
+            Controls.Add(picOwnSprite);
+            Controls.Add(weatherBox);
             Controls.Add(panel1);
+            Controls.Add(bgBattlefield);
             Name = "HostBattle";
             Text = "HostBattle";
-            gradientPanel2.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)weatherBox).EndInit();
             ((System.ComponentModel.ISupportInitialize)picOwnSprite).EndInit();
             panelPlayer.ResumeLayout(false);
             panelPlayer.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)picPlayerType).EndInit();
-            gradientPanel1.ResumeLayout(false);
             ((System.ComponentModel.ISupportInitialize)ownBallSprite).EndInit();
             ((System.ComponentModel.ISupportInitialize)enemyBallSprite).EndInit();
             ((System.ComponentModel.ISupportInitialize)picEnemySprite).EndInit();
@@ -362,13 +347,11 @@
             ((System.ComponentModel.ISupportInitialize)picEnemyType).EndInit();
             panel1.ResumeLayout(false);
             panel1.PerformLayout();
+            ((System.ComponentModel.ISupportInitialize)bgBattlefield).EndInit();
             ResumeLayout(false);
         }
 
         #endregion
-
-        private GradientPanel gradientPanel2;
-        private GradientPanel gradientPanel1;
         private GradientPanel panelEnemy;
         private PixelPictureBox picEnemyType;
         private Label lblEnemyHP;
@@ -393,5 +376,6 @@
         private PictureBox enemyBallSprite;
         private PictureBox ownBallSprite;
         private PictureBox weatherBox;
+        private PictureBox bgBattlefield;
     }
 }

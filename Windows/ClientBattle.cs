@@ -25,6 +25,7 @@ namespace Test.Windows
             InitializeComponent();
             this.session = session;
             Text = $"{session.LocalName} vs {session.RemoteName}";
+            Animations.SetBattlefield(bgBattlefield, weatherBox, null);   // sets up the layers; the host's background arrives with the first state
 
             // no grey placeholder squares: the sprites appear when the engine sends each lead out
             picOwnSprite.BackColor = picEnemySprite.BackColor = Color.Transparent;
@@ -238,6 +239,7 @@ namespace Test.Windows
             {
                 await PlayEvents(st.Events, asHost);
                 Animations.SetWeather(weatherBox, st.Weather);   // final state wins, in case an event was missed
+                if (st.Battlefield.Length > 0) Animations.SetBattlefield(bgBattlefield, weatherBox, st.Battlefield);
                 ApplyView(asHost ? st.Host : st.Client, asHost ? st.Client : st.Host);
                 if (st.Log.Length > 0) Log(st.Log);
                 if (st.Over) EndBattleUi();

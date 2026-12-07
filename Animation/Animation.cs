@@ -52,13 +52,14 @@ namespace Test.Animation
             while (DateTime.UtcNow < end)
             {
                 ctrl.Location = new Point(
-                    origin.X + rng.Next(-intensity, intensity + 1),
-                    origin.Y + rng.Next(-intensity, intensity + 1));
+                    origin.X + rng.Next(-intensity, intensity + 10),
+                    origin.Y); // Removed the random offset on Y
                 await Task.Delay(16);   // ~60 fps
             }
 
             ctrl.Location = origin;     // always snap back
         }
+
 
         // ---- Animations the windows play when the engine reports an event (see BattleEngine.Emit) ----
         private const int SlideDistance = 170;   // a bit more than the arena panel is tall, so a sprite fully leaves / enters the view
@@ -268,8 +269,72 @@ namespace Test.Animation
 
             box.SizeMode = PictureBoxSizeMode.StretchImage;   // the gifs are 1360x720, the box is not
             box.BackColor = Color.Transparent;
-            box.SendToBack();                                  // behind the sprites and panels; transparent children can't draw over siblings
-            box.Visible = box.Image != null;
+            box.Visible = true;                                // always visible (it holds the sprites); with no weather its Image is just null
+        }
+
+        // ---- Battlefield background ----
+        // The arena is nested like this so transparent sprites draw over the picture behind them (a transparent control
+        // only repaints its PARENT, never its siblings, so siblings would cut holes in each other):
+        //     form -> bgBattlefield (background image) -> weatherBox (weather gif) -> sprites / balls / name panels
+        // Positions are kept (children are shifted by the background's own offset).
+
+        static readonly string[] BattlefieldExtensions = { ".png", ".jpg", ".jpeg", ".gif", ".bmp" };
+        static string BattlefieldDir => Path.Combine(AppContext.BaseDirectory, "Sprites", "battlefield");
+
+        /// <summary>A random image file name from Sprites\battlefield, or null if the folder is missing or empty.</summary>
+        public static string? PickRandomBattlefield()
+        {
+            if (!Directory.Exists(BattlefieldDir)) return null;
+            var files = Directory.GetFiles(BattlefieldDir)
+                .Where(f => BattlefieldExtensions.Contains(Path.GetExtension(f), StringComparer.OrdinalIgnoreCase))
+                .ToArray();
+            return files.Length == 0 ? null : Path.GetFileName(files[Random.Shared.Next(files.Length)]);
+        }
+
+        /// <summary>
+        /// Nests the arena (once) and shows the given background file from Sprites\battlefield.
+        /// Safe to call repeatedly: the image only reloads when the file name changes. null / "" / a missing file = no background.
+        /// </summary>
+        public static void SetBattlefield(PictureBox bg, PictureBox weather, string? fileName)
+        {
+            NestBattlefield(bg, weather);
+
+            string path = string.IsNullOrEmpty(fileName) ? "" : Path.Combine(BattlefieldDir, Path.GetFileName(fileName));
+            if (bg.Tag is string shown && shown == path) return;
+            bg.Tag = path;
+
+            var old = bg.Image;
+            bg.Image = path.Length > 0 && File.Exists(path) ? Image.FromFile(path) : null;
+            old?.Dispose();
+
+            bg.SizeMode = PictureBoxSizeMode.StretchImage;
+            bg.Visible = true;
+        }
+
+        private static void NestBattlefield(PictureBox bg, PictureBox weather)
+        {
+            var form = bg.Parent;
+            if (form == null || weather.Parent == bg) return;   // not on a form yet, or already nested
+
+            // everything that is part of the arena; the bottom control panel and the Start button stay on the form
+            var arena = form.Controls.Cast<Control>()
+                .Where(c => c != bg && c != weather && (c is PictureBox || c is GradientPanel))
+                .ToList();                                       // index 0 = frontmost
+
+            form.SuspendLayout();
+            weather.Dock = DockStyle.None;
+            weather.Bounds = new Rectangle(0, 0, bg.Width, bg.Height);
+            weather.BackColor = Color.Transparent;
+            bg.Controls.Add(weather);
+            weather.Dock = DockStyle.Fill;
+            weather.Visible = true;                              // it holds the sprites now; with no weather its image is just empty
+
+            foreach (var c in arena)                             // added in the old order, so the stacking order stays the same
+            {
+                c.Location = new Point(c.Left - bg.Left, c.Top - bg.Top);
+                weather.Controls.Add(c);
+            }
+            form.ResumeLayout(true);
         }
 
         // Shows a Pokémon in a PictureBox.

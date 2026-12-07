@@ -20,6 +20,7 @@ namespace Test.Windows
         public BattleEngine Engine = new BattleEngine();
         PlyerClient player = new PlyerClient();
         readonly Field field = new();
+        string? battlefield;                        // this battle's random background (file in Sprites\battlefield)
         bool hostActed, clientActed, over;          // who has chosen this turn / battle finished
         bool started;                               // BattleStart has run (the leads have been sent out)
         bool startRequested;                        // the host pressed Start (the battle begins once the opponent's team is in)
@@ -38,6 +39,9 @@ namespace Test.Windows
             InitializeComponent();
             Attach(session);
             Text = $"{session.LocalName} (host)";
+
+            battlefield = Animations.PickRandomBattlefield();   // random background; the client gets the same one via the state
+            Animations.SetBattlefield(bgBattlefield, weatherBox, battlefield);
 
             // no grey placeholder squares: the sprites appear when the engine sends each lead out
             picOwnSprite.BackColor = picEnemySprite.BackColor = Color.Transparent;
@@ -318,6 +322,7 @@ namespace Test.Windows
                 Log = log,
                 Over = over,
                 Weather = field.isWeather ? field.Weather ?? "" : "",
+                Battlefield = battlefield ?? "",
                 HostMustSwitch = replaceHost,
                 ClientMustSwitch = replaceClient,
                 Events = events,
@@ -437,6 +442,7 @@ namespace Test.Windows
             {
                 await PlayEvents(st.Events, asHost);
                 Animations.SetWeather(weatherBox, st.Weather);   // final state wins, in case an event was missed
+                if (st.Battlefield.Length > 0) Animations.SetBattlefield(bgBattlefield, weatherBox, st.Battlefield);
                 ApplyView(asHost ? st.Host : st.Client, asHost ? st.Client : st.Host);
                 if (st.Log.Length > 0) Log(st.Log);
                 if (st.Over) EndBattleUi();
