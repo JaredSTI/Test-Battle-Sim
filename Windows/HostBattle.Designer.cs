@@ -30,15 +30,15 @@
         {
             weatherBox = new PictureBox();
             StartBtn = new Button();
-            picOwnSprite = new PictureBox();
+            picOwnSprite = new Test.Animation.SeeThroughPictureBox();
             panelPlayer = new GradientPanel();
             picOwnType2 = new PixelPictureBox();
             lblPlayerHp = new Label();
             hpPlayer = new ProgressBar();
             lblPlayerName = new Label();
-            ownBallSprite = new PictureBox();
-            enemyBallSprite = new PictureBox();
-            picEnemySprite = new PictureBox();
+            ownBallSprite = new Test.Animation.SeeThroughPictureBox();
+            enemyBallSprite = new Test.Animation.SeeThroughPictureBox();
+            picEnemySprite = new Test.Animation.SeeThroughPictureBox();
             panelEnemy = new GradientPanel();
             picEnemyType2 = new PixelPictureBox();
             lblEnemyHP = new Label();
@@ -420,11 +420,11 @@
         private Button btnSecondAttack;
         private Button btnFirstAttack;
         private RichTextBox rtxtDialogue;
-        private PictureBox picOwnSprite;
-        private PictureBox picEnemySprite;
+        private Test.Animation.SeeThroughPictureBox picOwnSprite;
+        private Test.Animation.SeeThroughPictureBox picEnemySprite;
         private Button StartBtn;
-        private PictureBox enemyBallSprite;
-        private PictureBox ownBallSprite;
+        private Test.Animation.SeeThroughPictureBox enemyBallSprite;
+        private Test.Animation.SeeThroughPictureBox ownBallSprite;
         private PictureBox weatherBox;
         private PictureBox bgBattlefield;
         private PictureBox ownStatChange;
