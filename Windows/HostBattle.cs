@@ -405,7 +405,10 @@ namespace Test.Windows
                         Log(ev.Text);
                         await Task.Delay(300);
                         // move animation from attacker to defender (nothing plays if the move has no animation registered yet)
-                        if (!await Animations.PlayMoveAsync(ev.Move, box, own ? picEnemySprite : picOwnSprite))
+                        var target = own ? picEnemySprite : picOwnSprite;
+                        // on a miss: veer left of our own sprite, right of the opponent's
+                        if (!(ev.Missed ? await Animations.PlayMissAsync(ev.Move, box, target, targetIsOwn: !own)
+                                        : await Animations.PlayMoveAsync(ev.Move, box, target)))
                             await Task.Delay(200);
                         break;
 
@@ -428,6 +431,7 @@ namespace Test.Windows
 
                     case BattleEventType.Effectiveness:     // "It's super effective!" / "It's not very effective..."
                         Log(ev.Text);
+                        SetHp(own ? hpPlayer : hpEnemy, own ? lblPlayerHp : lblEnemyHP, ev.Mon);   // healing
                         await Task.Delay(500);
                         break;
 
@@ -444,6 +448,7 @@ namespace Test.Windows
                         await Animations.StatusAsync(box, ev.Type.ToString());
                         break;
                 }
+                Animations.SetSubstitute(box, ev.Mon.HasSubstitute && ev.Type is not (BattleEventType.SwitchOut or BattleEventType.Faint), own);
             }
         }
 

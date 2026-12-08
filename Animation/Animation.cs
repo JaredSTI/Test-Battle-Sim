@@ -282,6 +282,30 @@ namespace Test.Animation
             box.Top = home;                                       // back at its home spot, ready for the next switch-in
         }
 
+        // A faded copy of the sprite stands in front of it (toward the opponent) while a substitute is up.
+        public static void SetSubstitute(PictureBox sprite, bool on, bool own)
+        {
+            var host = sprite.Parent;
+            if (host == null) return;
+            string name = sprite.Name + "_sub";
+            var sub = System.Linq.Enumerable.FirstOrDefault(
+                System.Linq.Enumerable.OfType<SeeThroughPictureBox>(host.Controls), b => b.Name == name);
+            if (!on)
+            {
+                if (sub != null) { host.Controls.Remove(sub); sub.Image = null; sub.Dispose(); }
+                return;
+            }
+            if (sub == null)
+            {
+                sub = new SeeThroughPictureBox { Name = name, Enabled = false, Opacity = 0.5f };
+                host.Controls.Add(sub);
+            }
+            sub.SizeMode = sprite.SizeMode;
+            sub.Image = sprite.Image;
+            sub.Bounds = new Rectangle(sprite.Left + (own ? 60 : -60), sprite.Top + (own ? -30 : 30), sprite.Width, sprite.Height);
+            sub.BringToFront();
+        }
+
         public static Task ImpactAsync(Control box, bool heavy)
         {
             BgPlayer.playAudio(Path.Combine(AppContext.BaseDirectory, "Audio", "Impact",

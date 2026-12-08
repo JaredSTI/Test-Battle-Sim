@@ -259,6 +259,24 @@ namespace Test.Animation
             _ => 500
         };
 
+        public static async Task<bool> PlayMissAsync(string? moveName, Control attackerBox, Control defenderBox, bool targetIsOwn)
+        {
+            var host = defenderBox.Parent;
+            if (host == null) return false;
+
+            // Aim the whole animation at an empty box beside the target, so the real sprite is never touched.
+            int shift = (int)(defenderBox.Width * 0.8) * (targetIsOwn ? -1 : 1);
+            using var decoy = new SeeThroughPictureBox
+            {
+                Bounds = new Rectangle(defenderBox.Left + shift, defenderBox.Top, defenderBox.Width, defenderBox.Height),
+                Enabled = false
+            };
+            host.Controls.Add(decoy);
+            decoy.SendToBack();
+            try { return await PlayMoveAsync(moveName, attackerBox, decoy); }
+            finally { host.Controls.Remove(decoy); }
+        }
+
         /// <summary>
         /// Plays the animation registered for moveName from attackerBox (the attacker's sprite) to defenderBox.
         /// Returns false, having done nothing, if the move has no animation or its picture file is missing.

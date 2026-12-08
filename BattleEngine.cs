@@ -148,22 +148,26 @@ namespace Test
             if (IsBattleOver(p1, p2, out _)) return;
 
             // 1. Pre-Turn Phase: switches, faster client first (random on speed tie)
+            PlyerClient pursued = null;
             foreach (var client in SpeedOrder(p1, p2).Where(IsSwitchAction))
             {
                 var foe = Opponent(client, p1, p2);
+                if (Pursue(client, foe, currentField)) pursued = foe;
                 if (!switchIn(client)) continue;   // illegal slot / fainted target: switch is ignored
                 EntryHazards(client);
                 AbilityCheck(client, foe, currentField);   // e.g., Intimidate, Drizzle
             }
 
             // 2. Execution phase: priority, then speed (after switches), then random
-            foreach (var attacker in GetTurnOrder(p1, p2))
+            var order = GetTurnOrder(p1, p2).Where(IsMoveAction).ToList();
+            foreach (var attacker in order)
             {
+                lastMover = order[order.Count - 1];   // Protect / Detect fail for whoever acts last
                 var defender = Opponent(attacker, p1, p2);
 
                 // Gen III: if a client fainted earlier this turn, it gets no move
                 // and a faint on the other side means this move simply never happens.
-                if (!CanAct(attacker) || !CanAct(defender)) continue;
+                if (attacker == pursued || !CanAct(attacker) || !CanAct(defender)) continue;
 
                 ExecuteMovePipeline(attacker, defender, currentField);
 
@@ -245,7 +249,7 @@ namespace Test
         private static int GetEffectiveSpeed(PlyerClient client)
         {
             int speed = ApplyStage(client.currentMon?.Speed ?? 0, client.currentMon?.SpeedStage ?? 0);
-            if (client.IsParalyzed) speed /= 4;   // Gen III: paralysis quarters Speed (halved only from Gen VII)
+            if (client.currentMon?.Status == "Paralyze") speed /= 4;   // Gen III: paralysis quarters Speed (halved only from Gen VII)
             return speed;                          // TODO: speed stages, Choice Scarf-like items, abilities
         }
 
@@ -263,6 +267,11 @@ namespace Test
             var move = attackerClient.currentMove;
             if (attacker == null || defender == null || move == null) return;
 
+            bool canMove = TryMove(attackerClient, move);
+            // Protect's streak ends when anything else happens: another move, or a lost turn
+            if (!canMove || Key(move) is not ("protect" or "detect")) attacker.ProtectStreak = 0;
+            if (!canMove) return;
+
             Emit(BattleEventType.MoveUsed, attackerClient, text: $"{attacker.Name} used {move.Name}!", move: move.Name);
 
             // Weather moves (Rain Dance, Sunny Day, Sandstorm, Hail): replace the weather, which then lasts until replaced again
@@ -274,8 +283,26 @@ namespace Test
                 return;
             }
 
+            if (UniqueMove(attackerClient, defenderClient, currentField, move)) return;
+
+            bool targetsFoe = move.Power > 0 || move.hasStatusEffect || move.OppStages.Any(d => d != 0);
+            if (targetsFoe && defender.Protected) { Say(defenderClient, $"{defender.Name} protected itself!"); return; }
+            if (targetsFoe && !Hits(attackerClient, defender, move))
+            {
+                var used = pendingEvents.FindLast(e => e.Type == BattleEventType.MoveUsed);
+                if (used != null) used.Missed = true;
+                Say(attackerClient, $"{attacker.Name}'s attack missed!");
+                if (IsSelfDestructLike(move)) attacker.CurrentHP = 0;
+                return;
+            }
+
             // Status moves that only change stats (Swords Dance, Growl, ...) have nothing else to do
-            if (move.Power <= 0) ApplyMoveStages(move, attackerClient, defenderClient, hit: true);
+            if (move.Power <= 0)
+            {
+                if (defender.SubstituteHP > 0 && targetsFoe) { Say(attackerClient, "But it failed!"); return; }
+                ApplyMoveStages(move, attackerClient, defenderClient, hit: true);
+                TryStatus(attackerClient, defenderClient, move);
+            }
 
             // TODO: beforeMove, tryMove (paralysis/sleep/flinch), prepareMove (charging), accuracy/Protect,
             //       AfterMove (status, recoil), AfterMoveSecondary (secondary effects, abilities)
@@ -300,7 +327,13 @@ namespace Test
 
                 int damage = CalculateDamage(attacker, defender, move, ctx);
                 int hpBefore = defender.CurrentHP;
-                defender.CurrentHP = Math.Max(0, defender.CurrentHP - damage);
+                bool subHit = defender.SubstituteHP > 0;
+                if (subHit)
+                {
+                    defender.SubstituteHP = Math.Max(0, defender.SubstituteHP - damage);
+                    Say(defenderClient, defender.SubstituteHP > 0 ? "The substitute took the hit!" : $"{defender.Name}'s substitute faded!");
+                }
+                else defender.CurrentHP = Math.Max(0, defender.CurrentHP - damage);
 
                 // "heavy" = took a quarter of its max HP or more in one hit (picks the big impact animation)
                 int dealt = hpBefore - defender.CurrentHP;
@@ -314,7 +347,13 @@ namespace Test
                 else if (eff <= 5) Emit(BattleEventType.Effectiveness, defenderClient, text: "It's not very effective...");
 
                 // stat drops / boosts that come with a damaging move (Psychic, Overheat, Ancientpower, ...)
-                ApplyMoveStages(move, attackerClient, defenderClient, hit: eff != 0);
+                ApplyMoveStages(move, attackerClient, defenderClient, hit: eff != 0 && !subHit);   // a substitute blocks drops; the user's own changes still happen
+                if (eff != 0 && !subHit)
+                {
+                    if (move.Type == "Fire" && defender.Status == "Freeze") { defender.Status = ""; Say(defenderClient, $"{defender.Name} thawed out!"); }
+                    TryStatus(attackerClient, defenderClient, move);
+                }
+                AfterDamage(attackerClient, move, dealt);
             }
 
             // Explosion / Selfdestruct: the user faints even if the target was immune
@@ -404,10 +443,199 @@ namespace Test
             foreach (var line in blocked) Emit(BattleEventType.MoveUsed, target, text: line);
         }
 
+        // ---- Accuracy, status conditions and unique move effects (Gen III rules) ----
+        static PlyerClient lastMover;   // set each turn by the execution phase
+
+        static string Key(Move m) => (m.Name ?? "").Replace(" ", "").Replace("-", "").ToLowerInvariant();
+        static Random Rng(PlyerClient c) => c.Rng ?? Random.Shared;
+        static void Say(PlyerClient who, string text) => Emit(BattleEventType.Effectiveness, who, text: text);
+        static bool HasType(Pkmon m, string t) =>
+            string.Equals(m.Type1, t, StringComparison.OrdinalIgnoreCase) || string.Equals(m.Type2, t, StringComparison.OrdinalIgnoreCase);
+
+        static void Hurt(PlyerClient c, int amount, string text) =>
+            Apply(c, -Math.Max(1, amount), text);
+
+        static void Apply(PlyerClient c, int delta, string text)
+        {
+            var m = c.currentMon;
+            m.CurrentHP = Math.Clamp(m.CurrentHP + delta, 0, m.MaxHP);
+            if (delta < 0) Emit(BattleEventType.Damage, c, -delta, text: text);
+            else Say(c, text);
+        }
+
+        static void ClearVolatile(Pkmon m)
+        {
+            if (m == null) return;
+            m.ConfuseTurns = 0; m.SubstituteHP = 0; m.ToxicCounter = 0; m.Protected = false; m.ProtectStreak = 0;
+        }
+
+        // sleep / freeze / confusion / paralysis: false = the Pokemon loses its turn
+        static bool TryMove(PlyerClient c, Move move)
+        {
+            var m = c.currentMon;
+            if (m.Status == "Sleep")
+            {
+                if (--m.SleepTurns <= 0) { m.Status = ""; Say(c, $"{m.Name} woke up!"); }
+                else { Emit(BattleEventType.Sleep, c, text: $"{m.Name} is fast asleep."); if (Key(move) is not ("snore" or "sleeptalk")) return false; }
+            }
+            if (m.Status == "Freeze")
+            {
+                if (Rng(c).Next(100) >= 20 && Key(move) is not ("flamewheel" or "sacredfire")) { Say(c, $"{m.Name} is frozen solid!"); return false; }
+                m.Status = ""; Say(c, $"{m.Name} thawed out!");
+            }
+            if (m.ConfuseTurns > 0)
+            {
+                if (--m.ConfuseTurns == 0) Say(c, $"{m.Name} snapped out of confusion!");
+                else
+                {
+                    Say(c, $"{m.Name} is confused!");
+                    if (Rng(c).Next(2) == 0)
+                    {
+                        int atk = ApplyStage(m.Atk, m.AtkStage), def = Math.Max(1, ApplyStage(m.Def, m.DefStage));
+                        Hurt(c, ((2 * m.Level / 5 + 2) * 40 * atk / def) / 50 + 2, "It hurt itself in its confusion!");
+                        return false;
+                    }
+                }
+            }
+            if (m.Status == "Paralyze" && Rng(c).Next(4) == 0)
+            {
+                Emit(BattleEventType.Paralyze, c, text: $"{m.Name} is fully paralyzed!");
+                return false;
+            }
+            return true;
+        }
+
+        // Accuracy 0 (NULL in the database) = never misses
+        static bool Hits(PlyerClient a, Pkmon target, Move move)
+        {
+            if (move.Accuracy <= 0) return true;
+            int s = Math.Clamp(a.currentMon.AccuracyStage - target.EvasionStage, -6, 6);
+            double mult = s >= 0 ? (3.0 + s) / 3 : 3.0 / (3 - s);
+            return Rng(a).Next(100) < (int)(move.Accuracy * mult);
+        }
+
+        static void TryStatus(PlyerClient a, PlyerClient d, Move move)
+        {
+            var t = d.currentMon;
+            bool pure = move.Power <= 0;
+            if (t.IsFainted || t.SubstituteHP > 0) { if (pure && move.hasStatusEffect) Say(a, "But it failed!"); return; }
+            if (!move.hasStatusEffect) return;
+            if (!pure && Rng(a).Next(100) >= move.StatusEffectChance) return;
+
+            if (move.isConfuse && t.ConfuseTurns == 0) { t.ConfuseTurns = Rng(a).Next(2, 6); Say(d, $"{t.Name} became confused!"); }
+
+            string s = move.isBurn ? "Burn" : move.isPoison ? "Poison" : move.isParalyze ? "Paralyze" : move.isFreeze ? "Freeze" : move.isSleep ? "Sleep" : "";
+            if (s == "") return;
+            bool immune = (s == "Burn" && HasType(t, "Fire")) || (s == "Freeze" && HasType(t, "Ice"))
+                       || (s == "Poison" && (HasType(t, "Poison") || HasType(t, "Steel")))
+                       || (pure && GetTypeEffectiveness(move.Type, t.Type1, t.Type2) == 0 && s == "Paralyze");
+            if (t.Status != "" || t.IsBurned || immune) { if (pure) Say(a, "But it failed!"); return; }
+
+            t.Status = s;
+            t.IsBurned = s == "Burn";
+            if (s == "Sleep") t.SleepTurns = Rng(a).Next(2, 6);
+            bool bad = s == "Poison" && Key(move) is "toxic" or "poisonfang";
+            t.ToxicCounter = bad ? 1 : 0;
+            t.BadlyPoisoned = bad;
+            string text = $"{t.Name} " + s switch
+            {
+                "Burn" => "was burned!",
+                "Poison" => bad ? "was badly poisoned!" : "was poisoned!",
+                "Paralyze" => "is paralyzed!",
+                "Freeze" => "was frozen solid!",
+                _ => "fell asleep!"
+            };
+            if (Enum.TryParse(s, out BattleEventType ev)) Emit(ev, d, text: text); else Say(d, text);
+        }
+
+        // moves that replace the normal pipeline; true = handled
+        static bool UniqueMove(PlyerClient a, PlyerClient d, Field field, Move move)
+        {
+            var m = a.currentMon;
+            string k = Key(move);
+            bool full = m.CurrentHP >= m.MaxHP;
+            switch (k)
+            {
+                case "recover" or "softboiled" or "milkdrink" or "slackoff" or "moonlight" or "synthesis" or "morningsun":
+                    if (full) { Say(a, "But it failed!"); return true; }
+                    int heal = m.MaxHP / 2;
+                    if (k is "moonlight" or "synthesis" or "morningsun" && field != null && field.isWeather)
+                        heal = field.Weather == "Sun" ? m.MaxHP * 2 / 3 : m.MaxHP / 4;
+                    Apply(a, heal, $"{m.Name} regained health!");
+                    return true;
+                case "rest":
+                    if (full) { Say(a, "But it failed!"); return true; }
+                    m.Status = "Sleep"; m.SleepTurns = 3; m.IsBurned = false; m.BadlyPoisoned = false;
+                    Apply(a, m.MaxHP, $"{m.Name} slept and became healthy!");
+                    return true;
+                case "substitute":
+                    int cost = m.MaxHP / 4;
+                    if (m.SubstituteHP > 0 || m.CurrentHP <= cost) { Say(a, "But it failed!"); return true; }
+                    m.SubstituteHP = cost;
+                    Hurt(a, cost, $"{m.Name} made a substitute!");
+                    return true;
+                case "protect" or "detect":
+                    // Gen III: each use in a row halves the success chance (100%, 50%, 25%, then 12.5%)
+                    if (a == lastMover || Rng(a).Next(1 << Math.Min(m.ProtectStreak, 3)) != 0)
+                    {
+                        m.ProtectStreak = 0;
+                        Say(a, "But it failed!");
+                        return true;
+                    }
+                    m.ProtectStreak++;
+                    m.Protected = true;
+                    Say(a, $"{m.Name} protected itself!");
+                    return true;
+            }
+            return false;
+        }
+
+        static void AfterDamage(PlyerClient a, Move move, int dealt)
+        {
+            if (dealt <= 0) return;
+            var m = a.currentMon;
+            switch (Key(move))
+            {
+                case "absorb" or "megadrain" or "gigadrain" or "leechlife" or "drainpunch":
+                    Apply(a, Math.Max(1, dealt / 2), $"{m.Name} drained energy!"); break;
+                case "takedown" or "submission":
+                    Hurt(a, dealt / 4, $"{m.Name} is hit with recoil!"); break;
+                case "doubleedge" or "volttackle" or "bravebird" or "flareblitz":
+                    Hurt(a, dealt / 3, $"{m.Name} is hit with recoil!"); break;
+            }
+        }
+
+        static void StatusDamage(PlyerClient c)
+        {
+            if (!CanAct(c)) return;
+            var m = c.currentMon;
+            m.Protected = false;
+            if (m.Status == "Burn" || m.IsBurned) Hurt(c, m.MaxHP / 8, $"{m.Name} is hurt by its burn!");
+            else if (m.Status == "Poison")
+            {
+                int hp = m.BadlyPoisoned ? m.MaxHP * Math.Max(1, m.ToxicCounter) / 16 : m.MaxHP / 8;
+                if (m.BadlyPoisoned) m.ToxicCounter = Math.Min(15, Math.Max(1, m.ToxicCounter) + 1);
+                Hurt(c, hp, $"{m.Name} is hurt by poison!");
+            }
+        }
+
+        // Pursuit hits a Pokemon that is switching out, at double power, before it leaves
+        static bool Pursue(PlyerClient switcher, PlyerClient foe, Field field)
+        {
+            if (!IsMoveAction(foe) || !CanAct(foe) || !CanAct(switcher) || foe.currentMove == null || Key(foe.currentMove) != "pursuit") return false;
+            var move = foe.currentMove;
+            int power = move.Power;
+            move.Power = power * 2;
+            try { ExecuteMovePipeline(foe, switcher, field); }
+            finally { move.Power = power; }
+            UpdateFaintState(switcher);
+            return true;
+        }
+
         private static void ResolveEndOfTurnEffects(PlyerClient p1, PlyerClient p2, Field currentField)
         {
             Weather(p1, p2, currentField);
-            // TODO: Leftovers, burn/poison damage (faster client first)
+            foreach (var c in SpeedOrder(p1, p2)) StatusDamage(c);   // TODO: Leftovers
         }
 
         // ---- Placeholders used by ExecuteTurn ----
@@ -525,7 +753,8 @@ namespace Test
             if (client.currentMon != null && !client.currentMon.IsFainted)
                 Emit(BattleEventType.SwitchOut, client, text: $"{client.currentMon.Name} was withdrawn!");
 
-            ResetStages(client.currentMon);   // stat stages are lost when a Pokemon leaves the field
+            ResetStages(client.currentMon);
+            ClearVolatile(client.currentMon);   // stat stages are lost when a Pokemon leaves the field
             client.currentMon = incoming;
             client.currentMonFainted = false;
             Emit(BattleEventType.SwitchIn, client, text: $"{incoming.Name} was sent out!");

@@ -30,6 +30,14 @@ namespace Test.Pkms
         public int SpDStage { get; set; }
         public bool IsBurned { get; set; }
         public int id { get; set; }
+        public string Status { get; set; } = "";   // "", Burn, Poison, Paralyze, Sleep, Freeze
+        public bool BadlyPoisoned { get; set; }
+        public int ToxicCounter { get; set; }
+        public int SleepTurns { get; set; }
+        public int ConfuseTurns { get; set; }
+        public int SubstituteHP { get; set; }
+        public bool Protected { get; set; }
+        public int ProtectStreak { get; set; }   // Protect / Detect successes in a row
         public List<Move> Moves { get; set; }
 
         public bool IsFainted => CurrentHP <= 0;

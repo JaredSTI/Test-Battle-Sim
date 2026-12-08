@@ -24,6 +24,7 @@ namespace Test
         public int CurrentHP { get; set; }
         public int MaxHP { get; set; }
         public bool IsBurned { get; set; }
+        public bool HasSubstitute { get; set; }
         public List<string> Moves { get; set; } = new();   // move names in slot order: the action buttons use these
         public List<string> MoveTypes { get; set; } = new();   // move types in the same slot order: the buttons are colored by these
         // add status / stat stages here later; the send/receive code doesn't change
@@ -38,6 +39,7 @@ namespace Test
             CurrentHP = m.CurrentHP,
             MaxHP = m.MaxHP,
             IsBurned = m.IsBurned,
+            HasSubstitute = m.SubstituteHP > 0,
             Moves = m.Moves?.Select(x => x.Name).ToList() ?? new List<string>(),
             MoveTypes = m.Moves?.Select(x => x.Type ?? "").ToList() ?? new List<string>(),
         };
@@ -131,6 +133,7 @@ namespace Test
         public int PlayerId { get; set; }          // set by the engine: whose Pokémon
         public bool HostSide { get; set; }         // set by the host before sending, so each window can tell "mine" from "theirs"
         public int Amount { get; set; }            // damage dealt (Damage); for StatChange: how many stats changed, + for boosts, - for drops
+        public bool Missed { get; set; }           // MoveUsed only: the animation veers past the target
         public bool Heavy { get; set; }            // big hit: use the heavy impact animation (Damage)
         public string Text { get; set; } = "";     // dialogue line to show
         public string Weather { get; set; } = "";  // the new weather for a Weather event: "Rain", "Sun", "Sandstorm" or "Hail"
