@@ -6,6 +6,7 @@ using System.Drawing.Imaging;
 using System.IO;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using Test.Music;
 
 namespace Test.Animation
 {
@@ -21,8 +22,10 @@ namespace Test.Animation
         Aimed,          // the picture pops in just in front of the attacker, pointed at the defender, holds, then pops out and fades
         SkyDrop,        // the picture shoots straight UP from the attacker and leaves the window; then a second picture
                         // spawns above the defender and shoots straight DOWN onto it (Sky Attack, Fly, Bounce, Hurricane ...)
-        Quake           // BOTH sprites shake violently side to side (Earthquake, Magnitude, Fissure ...).
+        Quake,          // BOTH sprites shake violently side to side (Earthquake, Magnitude, Fissure ...).
                         // The picture is optional: if given, it pops in on the defender during the shaking and fades at the end.
+        Barrage         // several copies of the picture fly from the attacker one after another: one hits the defender
+                        // dead-centre, the rest land at random spots around it (Pin Missile, Bullet Seed, Rock Blast ...)
     }
 
     // What the ATTACKER'S OWN SPRITE does during a move (on top of the picture animation, which is optional).
@@ -48,9 +51,22 @@ namespace Test.Animation
     //   ~45% coming down.
     // Quake: Distance = how violent the shaking is, in pixels each way (0 = 14). DurationMs = how long it shakes.
     //   Image may be "" for shaking only. Sprite is ignored (the attacker is already shaking).
+    // Sound / ImpactSound = optional audio file names inside Audio\Effects. Sound plays as the move starts;
+    //   ImpactSound plays the moment the move hits:
+    //     OnTarget / OnSelf / Aimed: when the picture appears     OnTargetImpact: when the burst spawns
+    //     Straight / Arc: when the picture arrives                SkyDrop: when the falling picture lands
+    //     Quake: as the shaking starts                            sprite-only Lunge: at the end of the dash
+    //   A missing sound file is simply skipped.
+    // SoundDelayMs / ImpactSoundDelayMs = optional wait (ms) before each sound plays, counted from the moment it would
+    //   normally play (move start / impact). The animation never waits for it.
+    // Barrage: Count = how many copies fly (default 5). Distance = how far from the defender's centre the misses can land
+    //   (0 = a bit more than half the defender's size). DurationMs = each copy's flight time (default 350); copies launch
+    //   90 ms apart. ImpactSound plays when the direct hit lands.
     public sealed record MoveAnimDef(MoveAnimKind Kind, string Image, int Size = 64, int DurationMs = 0, int ArcHeight = 70,
                                      string? Impact = null, int ImpactSize = 0, int Distance = 0,
-                                     SpriteMoveKind Sprite = SpriteMoveKind.None, int SpriteDistance = 0);
+                                     SpriteMoveKind Sprite = SpriteMoveKind.None, int SpriteDistance = 0,
+                                     string? Sound = null, string? ImpactSound = null,
+                                     int SoundDelayMs = 0, int ImpactSoundDelayMs = 0, int Count = 5);
 
     public static partial class Animations
     {
@@ -71,6 +87,11 @@ namespace Test.Animation
         //      RegisterMove(MoveAnimKind.SkyDrop, "flame.gif", "Sky Attack", size: 80, impact: "bolt.png", impactSize: 120);
         //      RegisterMove(MoveAnimKind.Quake, "", "Earthquake", durationMs: 1000);                  // both sprites shake
         //      RegisterMove(MoveAnimKind.Quake, "crack.png", "Fissure", size: 160, distance: 20);    // + picture, stronger
+        //      RegisterMove(MoveAnimKind.Straight, "ember.png", "Ember", sound: "whoosh.wav", impactSound: "burn.wav");
+        //      RegisterSpriteMove(SpriteMoveKind.Lunge, "Tackle", impactSound: "hit.wav");
+        //      RegisterMove(MoveAnimKind.Quake, "", "Earthquake", sound: "rumble.wav", soundDelay: 200);   // sound 0.2s late
+        //      RegisterMove(MoveAnimKind.Barrage, "seed.png", "Bullet Seed", size: 32, count: 6);          // 1 hit, 5 misses
+        //      RegisterMove(MoveAnimKind.Barrage, "rock.png", "Rock Blast", size: 48, count: 4, distance: 90, durationMs: 300);
         //
         //  Pictures live in  Sprites\moves\<file>. A move that isn't listed, or whose picture file
         //  is missing, simply plays no animation (a missing impact picture just skips the burst).
@@ -83,10 +104,14 @@ namespace Test.Animation
             RegisterMove(MoveAnimKind.OnTarget, "lightning.png", "Thunder", size: 280);
             RegisterMove(MoveAnimKind.OnTargetImpact, "fist.png", "Thunder Punch", size: 64, impact: "lightning.png", impactSize: 250, sprite: SpriteMoveKind.Lunge, spriteDistance: 400);
             //RegisterMove(MoveAnimKind.OnTargetImpact, "overheat.gif", "Overheat", size: 64, impact: "overheat.gif", impactSize: 250);
-            RegisterMove(MoveAnimKind.SkyDrop, "overheat.gif", "Overheat", size: 64, impact: "overheat.gif", impactSize: 250);
+            //RegisterMove(MoveAnimKind.SkyDrop, "overheat.gif", "Overheat", size: 64, impact: "overheat.gif", impactSize: 250);
+            RegisterMove(MoveAnimKind.SkyDrop, "overheat.gif", "Eruption", size: 64, impact: "overheat.gif", impactSize: 250);
+            RegisterMove(MoveAnimKind.Barrage, "overheat.gif", "Overheat", size: 200, count: 5, distance: 90, durationMs: 700);
             RegisterMove(MoveAnimKind.Aimed, "waterpump.gif", "Hydro Pump", size: 400, durationMs: 2400);
-            RegisterMove(MoveAnimKind.OnSelf, "sparkle.gif", "Swords Dance", size: 200, durationMs: 1000);
-            RegisterMove(MoveAnimKind.Quake, "", "Earthquake", durationMs: 1000);
+            RegisterMove(MoveAnimKind.OnSelf, "sparkle.gif", "Swords Dance", size: 200, durationMs: 1200, sound: "swords.wav");
+            RegisterMove(MoveAnimKind.Quake, "", "Earthquake", durationMs: 1000, sound: "groundshake.wav");
+            
+
             // RegisterMove(MoveAnimKind.SkyDrop, "skyup.png", "Sky Attack", size: 90, durationMs: 1100, impact: "skydown.png", impactSize: 140);
             // RegisterMove(MoveAnimKind.Aimed, "horn.png", "Horn Attack", size: 80, durationMs: 500);
             // RegisterMove(MoveAnimKind.OnTargetImpact, "shoe.png", "High Jump Kick", size: 64, impact: "hit.png", impactSize: 96);
@@ -110,16 +135,51 @@ namespace Test.Animation
         private const int AimedOutMs = 200;     // how long it takes to pop out and fade after holding
 
         private const double QuakeStepMs = 30;  // how often the Quake shaking jumps to the other side
-        private static readonly Random QuakeRng = new();
+        private static readonly Random AnimRng = new();
+
+        private const int BarrageStaggerMs = 90;   // gap between Barrage launches
+        private const int BarrageFadeMs = 150;     // how long each Barrage copy takes to fade after landing
 
         public static void RegisterMove(MoveAnimKind kind, string image, string move, int size = 64, int durationMs = 0,
                                         int arcHeight = 70, string? impact = null, int impactSize = 0, int distance = 0,
-                                        SpriteMoveKind sprite = SpriteMoveKind.None, int spriteDistance = 0)
-            => MoveAnimDefs[move] = new MoveAnimDef(kind, image, size, durationMs, arcHeight, impact, impactSize, distance, sprite, spriteDistance);
+                                        SpriteMoveKind sprite = SpriteMoveKind.None, int spriteDistance = 0,
+                                        string? sound = null, string? impactSound = null,
+                                        int soundDelay = 0, int impactSoundDelay = 0, int count = 5)
+            => MoveAnimDefs[move] = new MoveAnimDef(kind, image, size, durationMs, arcHeight, impact, impactSize, distance,
+                                                    sprite, spriteDistance, sound, impactSound, soundDelay, impactSoundDelay,
+                                                    count);
 
         // A move where only the attacker's sprite moves (no picture): RegisterSpriteMove(SpriteMoveKind.Lunge, "Tackle");
-        public static void RegisterSpriteMove(SpriteMoveKind sprite, string move, int spriteDistance = 0)
-            => MoveAnimDefs[move] = new MoveAnimDef(MoveAnimKind.OnTarget, "", Sprite: sprite, SpriteDistance: spriteDistance);
+        public static void RegisterSpriteMove(SpriteMoveKind sprite, string move, int spriteDistance = 0,
+                                              string? sound = null, string? impactSound = null,
+                                              int soundDelay = 0, int impactSoundDelay = 0)
+            => MoveAnimDefs[move] = new MoveAnimDef(MoveAnimKind.OnTarget, "", Sprite: sprite, SpriteDistance: spriteDistance,
+                                                    Sound: sound, ImpactSound: impactSound,
+                                                    SoundDelayMs: soundDelay, ImpactSoundDelayMs: impactSoundDelay);
+
+        // plays Audio\Effects\<file> after delayMs (0 = now) without holding up the caller
+        private static void PlaySound(string? file, int delayMs)
+        {
+            if (string.IsNullOrEmpty(file)) return;
+            if (delayMs <= 0) { PlaySound(file); return; }
+            _ = PlaySoundLaterAsync(file, delayMs);   // fire and forget: the animation keeps going
+        }
+
+        private static async Task PlaySoundLaterAsync(string file, int delayMs)
+        {
+            await Task.Delay(delayMs);   // resumes on the UI thread, like the rest of the animation code
+            PlaySound(file);
+        }
+
+        // plays Audio\Effects\<file>; does nothing if no file was given or it doesn't exist
+        private static void PlaySound(string? file)
+        {
+            if (string.IsNullOrEmpty(file)) return;
+            string p = Path.Combine(AppContext.BaseDirectory, "Audio", "Effects", file);
+            if (!File.Exists(p)) return;
+            try { BgPlayer.playAudio(p); }
+            catch (Exception) { }   // a sound that fails to play must never break the animation
+        }
 
         // several moves with the same picture AND the same sprite motion
         public static void RegisterMoves(MoveAnimKind kind, string image, SpriteMoveKind sprite, params string[] moves)
@@ -188,6 +248,7 @@ namespace Test.Animation
             MoveAnimKind.Aimed => 600,
             MoveAnimKind.SkyDrop => 1000,
             MoveAnimKind.Quake => 900,
+            MoveAnimKind.Barrage => 350,   // per copy
             _ => 500
         };
 
@@ -277,6 +338,17 @@ namespace Test.Animation
                 boxes.Clear();
             }
 
+            // the impact sound plays once, at the moment the move hits
+            bool impactPlayed = false;
+            void Impact()
+            {
+                if (impactPlayed) return;
+                impactPlayed = true;
+                PlaySound(def.ImpactSound, def.ImpactSoundDelayMs);
+            }
+
+            PlaySound(def.Sound, def.SoundDelayMs);   // the move starts
+
             // Quake: both sprites shake violently side to side (optional picture on the defender)
             if (def.Kind == MoveAnimKind.Quake)
             {
@@ -293,6 +365,7 @@ namespace Test.Animation
                     }
 
                     int lastStep = -1, dir = 1;
+                    Impact();
                     await TweenAsync(ms, t =>
                     {
                         int step = (int)(t * ms / QuakeStepMs);
@@ -302,8 +375,8 @@ namespace Test.Animation
                             dir = -dir;
                             double env = t < 0.8 ? 1.0 : (1 - t) / 0.2;   // full strength, dying down over the last 20%
                             // the two sprites jerk in opposite directions, each by a slightly random amount
-                            int dxA = (int)(dir * amp * env * (0.6 + 0.4 * QuakeRng.NextDouble()));
-                            int dxD = (int)(-dir * amp * env * (0.6 + 0.4 * QuakeRng.NextDouble()));
+                            int dxA = (int)(dir * amp * env * (0.6 + 0.4 * AnimRng.NextDouble()));
+                            int dxD = (int)(-dir * amp * env * (0.6 + 0.4 * AnimRng.NextDouble()));
                             mover.Location = new Point(atkHome.X + dxA, atkHome.Y);
                             defenderBox.Location = new Point(defHome.X + dxD, defHome.Y);
                         }
@@ -335,10 +408,15 @@ namespace Test.Animation
                     if (def.Sprite == SpriteMoveKind.Lunge)
                     {
                         await SlideSpriteAsync(mover, home, lunge, 0, 1, LungeOutMs);
+                        Impact();
                         await Task.Delay(60);
                         await SlideSpriteAsync(mover, home, lunge, 1, 0, LungeBackMs);
                     }
-                    else await SelfMotionAsync(def.Sprite, mover, home, def.SpriteDistance, Math.Max(ms, 400));
+                    else
+                    {
+                        Impact();
+                        await SelfMotionAsync(def.Sprite, mover, home, def.SpriteDistance, Math.Max(ms, 400));
+                    }
                 }
                 finally { EndSpriteMotion(); }
                 return true;
@@ -366,6 +444,7 @@ namespace Test.Animation
                             Point spot = def.Kind == MoveAnimKind.OnSelf ? from : to;
                             PlaceCentred(pb, spot.X, spot.Y, 1, 1);
                             pb.Visible = true;
+                            Impact();
                             await TweenAsync(ms, t =>
                             {
                                 // pops in during the first quarter (overshoots a little), then stays until it is removed
@@ -398,6 +477,8 @@ namespace Test.Animation
                                 PlaceCentred(pb, spot.X, spot.Y, w, w);
                                 pb.Opacity = FadeAfter(t, 0.5);
                                 pb.Invalidate();
+
+                                if (t >= impactAt) Impact();
 
                                 // burst: spawns on impact (on top), pops out, then fades away
                                 if (t >= impactAt && impactPath != null)
@@ -436,6 +517,7 @@ namespace Test.Animation
 
                             PlaceCentred(pb, cx, cy, 1, 1);
                             pb.Visible = true;
+                            Impact();
 
                             // pop in, then hold for the set duration
                             double popIn = Math.Min(1.0, (double)AimedPopInMs / ms);
@@ -512,6 +594,7 @@ namespace Test.Animation
                                 }
                                 drop.Invalidate();
                             });
+                            Impact();   // landed
 
                             // 3) on the defender: grows a little while fading away
                             await TweenAsync(SkyDropOutMs, t =>
@@ -524,11 +607,76 @@ namespace Test.Animation
                             break;
                         }
 
+                    case MoveAnimKind.Barrage:
+                        {
+                            int count = Math.Max(1, def.Count);
+                            double spread = def.Distance > 0 ? def.Distance
+                                                             : Math.Max(defenderBox.Width, defenderBox.Height) * 0.6;
+                            int direct = AnimRng.Next(count);   // which copy hits dead-centre
+
+                            // one box per copy (pb is the first), each with its own landing spot
+                            var shots = new SeeThroughPictureBox[count];
+                            var targets = new PointF[count];
+                            for (int i = 0; i < count; i++)
+                            {
+                                shots[i] = i == 0 ? pb : NewBox(path, size);
+                                if (i == direct)
+                                    targets[i] = to;
+                                else
+                                {
+                                    // a random spot around the defender, not too close to the centre so it reads as a miss
+                                    double a = AnimRng.NextDouble() * Math.PI * 2;
+                                    double r = spread * (0.45 + 0.55 * AnimRng.NextDouble());
+                                    targets[i] = new PointF((float)(to.X + Math.Cos(a) * r), (float)(to.Y + Math.Sin(a) * r));
+                                }
+                            }
+
+                            int total = (count - 1) * BarrageStaggerMs + ms + BarrageFadeMs;
+                            await TweenAsync(total, t =>
+                            {
+                                double now = t * total;
+                                for (int i = 0; i < count; i++)
+                                {
+                                    var b = shots[i];
+                                    double lt = now - i * BarrageStaggerMs;   // this copy's own clock
+                                    if (lt < 0) continue;                    // not launched yet
+
+                                    if (lt < ms)
+                                    {
+                                        // flying from the attacker to its spot
+                                        double k = lt / ms;
+                                        PlaceCentred(b, from.X + (targets[i].X - from.X) * k,
+                                                        from.Y + (targets[i].Y - from.Y) * k, size, size);
+                                        b.Visible = true;
+                                    }
+                                    else if (lt < ms + BarrageFadeMs)
+                                    {
+                                        // landed: grows a little while fading away
+                                        if (i == direct) Impact();
+                                        double u = (lt - ms) / BarrageFadeMs;
+                                        int w = Math.Max(1, (int)(size * (1 + 0.4 * u)));
+                                        PlaceCentred(b, targets[i].X, targets[i].Y, w, w);
+                                        b.Opacity = (float)(1 - u);
+                                        b.Visible = true;
+                                    }
+                                    else
+                                    {
+                                        if (i == direct) Impact();
+                                        b.Visible = false;
+                                    }
+                                    b.Invalidate();
+                                }
+                            });
+                            Impact();   // in case the frames skipped past the direct hit
+                            break;
+                        }
+
                     case MoveAnimKind.Straight:
                         PlaceCentred(pb, from.X, from.Y, size, size);
                         pb.Visible = true;
                         await TweenAsync(ms, t =>
                             PlaceCentred(pb, from.X + (to.X - from.X) * t, from.Y + (to.Y - from.Y) * t, size, size));
+                        Impact();   // arrived
                         break;
 
                     case MoveAnimKind.Arc:
@@ -538,6 +686,7 @@ namespace Test.Animation
                             PlaceCentred(pb, from.X + (to.X - from.X) * t,
                                          from.Y + (to.Y - from.Y) * t - 4 * def.ArcHeight * t * (1 - t),
                                          size, size));
+                        Impact();   // arrived
                         break;
                 }
 
