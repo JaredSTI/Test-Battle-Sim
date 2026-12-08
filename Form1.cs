@@ -1,15 +1,12 @@
 using Test.Connection;
 using Test;
-
+using Test.Sqlclientbattlerecord;
 namespace Test
 {
-    public class Version
-    {
-        public const string Current = "1.0.0";
-    }
+
     public partial class Form1 : Form
     {
-        
+
         public Form1()
         {
             InitializeComponent();
@@ -44,5 +41,15 @@ namespace Test
             Host hostingWindow = new Host();
             hostingWindow.Show();
         }
+
+        private void button1_Click(object sender, EventArgs e)
+        {
+            BattleRecord recordWindown = new BattleRecord();
+            recordWindown.ShowDialog();
+        }
+    }
+    public class Version
+    {
+        public const string Current = "1.0.1";
     }
 }
