@@ -110,6 +110,38 @@ namespace Test.Animation
             return ballImage;
         }
 
+        // ---- ball spin ----
+        // A PictureBox can't rotate, so each frame the ball picture is redrawn rotated into a fresh bitmap.
+        const double BallSpins = 2;   // full turns during the 500 ms flight
+
+        private static void SpinBall(PictureBox ball, Image? src, double degrees)
+        {
+            if (src == null) return;
+            int w = Math.Max(1, ball.Width), h = Math.Max(1, ball.Height);
+            var bmp = new Bitmap(w, h, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+            using (var g = Graphics.FromImage(bmp))
+            {
+                g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                g.TranslateTransform(w / 2f, h / 2f);
+                g.RotateTransform((float)degrees);           // positive = clockwise
+                g.TranslateTransform(-w / 2f, -h / 2f);
+                double scale = Math.Min((double)w / src.Width, (double)h / src.Height);   // keep the aspect ratio, like Zoom
+                int dw = Math.Max(1, (int)(src.Width * scale)), dh = Math.Max(1, (int)(src.Height * scale));
+                g.DrawImage(src, (w - dw) / 2, (h - dh) / 2, dw, dh);
+            }
+            var prev = ball.Image;
+            ball.Image = bmp;
+            if (prev != null && prev != src) prev.Dispose();   // never dispose the shared ball picture
+        }
+
+        // Puts the plain (unrotated) ball picture back and frees the last rotated frame.
+        private static void EndBallSpin(PictureBox ball, Image? src)
+        {
+            var prev = ball.Image;
+            ball.Image = src;
+            if (prev != null && prev != src) prev.Dispose();
+        }
+
         // The ball is thrown in an arc from wherever it sits in the designer to the middle of the sprite box,
         // then the Pokémon pops out of it (grows from nothing, overshoots a little, settles).
         //   arcHeight = how many pixels the ball rises above the straight line. Keep it small enough that the arc
@@ -136,6 +168,10 @@ namespace Test.Animation
                 Point inBallParent = ball.Parent.PointToClient(mid);
                 Point end = new(inBallParent.X - ball.Width / 2, inBallParent.Y - ball.Height / 2);
 
+                // spins like it is rolling along its path: clockwise when it flies right, counter-clockwise when it flies left
+                // (so it works for the opponent's ball too, which flies the other way)
+                int spinDir = end.X >= start.X ? 1 : -1;
+
                 ball.Visible = true;
                 ball.BringToFront();
                 try
@@ -146,12 +182,14 @@ namespace Test.Animation
                         ball.Location = new Point(
                             (int)(start.X + (end.X - start.X) * t),
                             (int)(start.Y + (end.Y - start.Y) * t - 4 * arcHeight * t * (1 - t)));
+                        SpinBall(ball, ballImg, spinDir * 360.0 * BallSpins * t);
                     });
                 }
                 finally
                 {
                     ball.Visible = false;
                     ball.Location = start;       // ready for the next throw
+                    EndBallSpin(ball, ballImg);
                 }
             }
 
@@ -210,6 +248,8 @@ namespace Test.Animation
                 Point inBallParent = ball.Parent.PointToClient(mid);
                 Point end = new(inBallParent.X - ball.Width / 2, inBallParent.Y - ball.Height / 2);
 
+                int spinDir = end.X >= start.X ? 1 : -1;   // same direction the throw used
+
                 ball.Visible = true;
                 ball.BringToFront();
                 try
@@ -220,12 +260,14 @@ namespace Test.Animation
                         ball.Location = new Point(
                             (int)(start.X + (end.X - start.X) * u),
                             (int)(start.Y + (end.Y - start.Y) * u - 4 * arcHeight * u * (1 - u)));
+                        SpinBall(ball, ballImg, spinDir * 360.0 * BallSpins * u);   // the throw's spin played backwards
                     });
                 }
                 finally
                 {
                     ball.Visible = false;
                     ball.Location = start;
+                    EndBallSpin(ball, ballImg);
                 }
             }
         }
@@ -420,9 +462,9 @@ namespace Test.Animation
             weather.BackColor = Color.Transparent;
             bg.Controls.Add(weather);
             weather.Dock = DockStyle.Fill;
-            weather.Visible = true;                              
+            weather.Visible = true;
 
-            foreach (var c in arena)                             
+            foreach (var c in arena)
             {
                 c.Location = new Point(c.Left - bg.Left, c.Top - bg.Top);
                 weather.Controls.Add(c);
@@ -430,7 +472,7 @@ namespace Test.Animation
             form.ResumeLayout(true);
         }
 
-        
+
         //   isOwn = true  -> back sprite  (Sprites\ani-back), for the player's own Pokémon (bottom-left)
         //   isOwn = false -> front sprite (Sprites\ani),      for the opponent's Pokémon (bottom-right)
         // The same call is used on both the host and the client window.

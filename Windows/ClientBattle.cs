@@ -150,6 +150,9 @@ namespace Test.Windows
             bar.Value = Math.Clamp(m.CurrentHP, 0, bar.Maximum);
             double hp = (double)m.CurrentHP / m.MaxHP * 100;
             lbl.Text = $"{hp:F0}%";
+            if (hp < 20) bar.ForeColor = Color.Red;
+            else if (hp < 50) bar.ForeColor = Color.Orange;
+            else bar.ForeColor = Color.Green;
         }
 
         // the move buttons always show what the host thinks our moves are, so slot numbers can't drift apart
