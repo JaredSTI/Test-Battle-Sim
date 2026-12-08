@@ -100,14 +100,15 @@ namespace Test.Animation
         private static void RegisterAllMoveAnimations()
         {
             RegisterMove(MoveAnimKind.OnTarget, "shoe.png", "High Jump Kick", size: 100);
-            RegisterMove(MoveAnimKind.OnTarget, "fist.png", "Mega Punch", size: 64, durationMs: 100, sprite: SpriteMoveKind.Lunge, spriteDistance: 400);
-            RegisterMove(MoveAnimKind.OnTarget, "lightning.png", "Thunder", size: 280);
-            RegisterMove(MoveAnimKind.OnTargetImpact, "fist.png", "Thunder Punch", size: 64, impact: "lightning.png", impactSize: 250, sprite: SpriteMoveKind.Lunge, spriteDistance: 400);
+            RegisterMove(MoveAnimKind.OnTarget, "fist.png", "Mega Punch", size: 64, durationMs: 100, sprite: SpriteMoveKind.Lunge, spriteDistance: 400, sound: "hit.mp3");
+            RegisterMove(MoveAnimKind.OnTarget, "lightning.png", "Thunder", size: 280, sound: "lightning.mp3");
+            RegisterMove(MoveAnimKind.OnTargetImpact, "fist.png", "Thunder Punch", size: 64, impact: "lightning.png", impactSize: 250, sprite: SpriteMoveKind.Lunge, spriteDistance: 400, sound: "hit.mp3", impactSound: "lightning.mp3");
             RegisterMove(MoveAnimKind.SkyDrop, "overheat.gif", "Eruption", size: 64, impact: "overheat.gif", impactSize: 250);
-            RegisterMove(MoveAnimKind.Barrage, "overheat.gif", "Overheat", size: 200, count: 5, distance: 200, durationMs: 700);
+            RegisterMove(MoveAnimKind.Barrage, "overheat.gif", "Overheat", size: 100, count: 5, distance: 200, durationMs: 700);
             RegisterMove(MoveAnimKind.Aimed, "waterpump.gif", "Hydro Pump", size: 400, durationMs: 2400);
             RegisterMove(MoveAnimKind.OnSelf, "sparkle.gif", "Swords Dance", size: 200, durationMs: 1200, sound: "swords.wav");
-            RegisterMove(MoveAnimKind.Quake, "", "Earthquake", durationMs: 1000, sound: "groundshake.wav");
+            RegisterMove(MoveAnimKind.Quake, "", "Earthquake", durationMs: 3000, sound: "quake.mp3");
+            RegisterMove(MoveAnimKind.OnSelf, "spotlight.png", "Recover", size: 400, durationMs: 1200, sound: "recover.wav");
 
 
             // RegisterMove(MoveAnimKind.SkyDrop, "skyup.png", "Sky Attack", size: 90, durationMs: 1100, impact: "skydown.png", impactSize: 140);
@@ -190,7 +191,15 @@ namespace Test.Animation
         private static SeeThroughPictureBox? MakeSpriteStandIn(Control sprite)
         {
             if (sprite is not PictureBox src || src.Image == null || src.Parent == null) return null;
-            var d = new SeeThroughPictureBox { Bounds = src.Bounds, SizeMode = src.SizeMode, Image = src.Image, Enabled = false };
+            var d = new SeeThroughPictureBox
+            {
+                Bounds = src.Bounds,
+                SizeMode = src.SizeMode,
+                Image = src.Image,
+                Enabled = false,
+                FreezeGif = true,
+                EraseTrail = true
+            };
             src.Parent.Controls.Add(d);
             d.BringToFront();
             src.Visible = false;
@@ -289,6 +298,7 @@ namespace Test.Animation
                     SizeMode = PictureBoxSizeMode.Zoom,
                     Enabled = false,
                     Visible = false,
+                    EraseTrail = true,                 // repaint the spot it leaves, so fast effects leave no ghost trail
                     Image = Image.FromFile(file)       // gifs animate by themselves
                 };
                 host.Controls.Add(b);
@@ -311,12 +321,22 @@ namespace Test.Animation
             // hole in it. So while the sprite moves, a see-through stand-in (drawn on top, painting the sprites under it)
             // takes its place, and the real sprite is hidden until the motion is over.
             bool spriteWasVisible = attackerBox.Visible;
+
+            // Pause both sprites' gifs while effects are on screen (a disabled PictureBox stops animating), so every
+            // box that repaints a sprite underneath it draws the same frame as the sprite itself.
+            bool attackerWasEnabled = attackerBox.Enabled, defenderWasEnabled = defenderBox.Enabled;
+            attackerBox.Enabled = false;
+            defenderBox.Enabled = false;
+            attackerBox.Refresh();
+            defenderBox.Refresh();
             SeeThroughPictureBox? actor = def.Sprite != SpriteMoveKind.None ? MakeSpriteStandIn(attackerBox) : null;
             Control mover = actor ?? attackerBox;
 
             void EndSpriteMotion()
             {
                 attackerBox.Location = home;
+                attackerBox.Enabled = attackerWasEnabled;     // gifs resume
+                defenderBox.Enabled = defenderWasEnabled;
                 if (actor == null) return;
                 attackerBox.Visible = spriteWasVisible;
                 attackerBox.Parent?.Controls.Remove(actor);
@@ -701,5 +721,5 @@ namespace Test.Animation
         }
     }
 
-    
+
 }
