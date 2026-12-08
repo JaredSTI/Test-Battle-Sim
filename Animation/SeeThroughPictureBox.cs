@@ -7,11 +7,11 @@ using System.Windows.Forms;
 namespace Test.Animation
 {
     /// <summary>
-    /// A PictureBox that is really see-through, and can fade and rotate. WinForms' Color.Transparent only paints the
-    /// parent's background behind a control, so sibling controls under it (like a Pokémon sprite) get covered
-    /// by a rectangle. This one also paints every sibling that sits beneath it before drawing its image,
-    /// and draws its image at Opacity (0 = invisible, 1 = solid), turned by Rotation degrees (clockwise),
-    /// fitted into ContentScale of the box (1 = fills it, like Zoom).
+    /// A PictureBox that is really see-through, and can fade and rotate. WinForms' Color.Transparent is shit
+    /// 
+    /// by a rectangle. This paintss every sibling that sits beneath it before drawing its image,
+    /// draws its image at Opacity (0 = invisible, 1 = solid), turned by Rotation degrees (clockwise),
+    /// fitted into ContentScale of box 1 = fills it.
     /// </summary>
     public sealed class SeeThroughPictureBox : PictureBox
     {
