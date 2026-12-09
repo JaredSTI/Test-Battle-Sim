@@ -117,7 +117,7 @@ namespace Test.Animation
             RegisterMove(MoveAnimKind.OnSelf, "lightning.png", "Status:Paralyze", size: 120, durationMs: 600, sprite: SpriteMoveKind.Shake);
             RegisterMove(MoveAnimKind.OnSelf, "sleep.png", "Status:Sleep", size: 80, durationMs: 800);
             RegisterMove(MoveAnimKind.OnSelf, "freeze.png", "Status:Freeze", size: 140, durationMs: 700, sprite: SpriteMoveKind.Shake);
-            RegisterMove(MoveAnimKind.OnSelf, "confused.png", "Status:Confused", size: 100, durationMs: 700, sprite: SpriteMoveKind.Hop, spriteDistance: 8);
+            RegisterMove(MoveAnimKind.OnSelf, "confused.gif", "Status:Confused", size: 150, durationMs: 1500, sprite: SpriteMoveKind.Hop, spriteDistance: 8, sound: "confused.wav");
             RegisterMove(MoveAnimKind.OnSelf, "fist.png", "Status:ConfusionHit", size: 64, durationMs: 400, sprite: SpriteMoveKind.Shake, spriteDistance: 8);
 
 
