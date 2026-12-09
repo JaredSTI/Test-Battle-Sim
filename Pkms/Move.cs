@@ -10,7 +10,8 @@ namespace Test.Pkms
         public int Accuracy { get; set; }
         public string Type { get; set; }
 
-        public int PP { get; set; }
+        public int PP { get; set; }          // total, from the Moves table
+        public int CurrentPP { get; set; }   // what is left this battle
         public string Category { get; set; }
         public int Priority { get; set; }
         public bool hasStatusEffect { get; set; }
@@ -50,7 +51,7 @@ namespace Test.Pkms
         public Move(string Name, int Power, int Accuracy, string Type, int PP, string Category, int Priority, bool hasStatusEffect, int StatusEffectChance, bool isBurn, bool isPoison, bool isParalyze, bool isConfuse, bool isFreeze,
             bool isSleep, int AtkStage, int DefStage, int SpAStage, int SpDStage, int SpeedStage, int EvasionStage, bool hasOtherSpecialEffect)
         {
-            this.Name = Name; this.Power = Power; this.Accuracy = Accuracy; this.Type = Type; this.PP = PP;
+            this.Name = Name; this.Power = Power; this.Accuracy = Accuracy; this.Type = Type; this.PP = PP; CurrentPP = PP;
             this.Category = Category; this.Priority = Priority;
             this.hasStatusEffect = hasStatusEffect; this.StatusEffectChance = StatusEffectChance;
             this.isBurn = isBurn; this.isPoison = isPoison; this.isParalyze = isParalyze;

@@ -163,6 +163,7 @@ namespace Test.Windows
             {
                 bool has = i < mon.Moves.Count;
                 mb[i].Text = has ? mon.Moves[i] : "-";
+                MonView.SetPP(mb[i], mon, i);
                 MonView.ApplyMoveColor(mb[i], has && i < mon.MoveTypes.Count ? mon.MoveTypes[i] : "");   // color by move type
             }
         }
@@ -292,6 +293,7 @@ namespace Test.Windows
             for (int i = 0; i < mb.Length; i++)
             {
                 int slot = i;                                   // capture a copy for the lambda
+                mb[i].Paint += MonView.PaintPP;
                 mb[i].Click += (_, _) => act(ActionType.Move, slot);
             }
 
@@ -320,7 +322,7 @@ namespace Test.Windows
 
         void SetActionsEnabled(bool on)
         {
-            foreach (var b in MoveButtons) b.Enabled = on && b.Text != "-";
+            foreach (var b in MoveButtons) b.Enabled = on && b.Text != "-" && MonView.HasPP(b);
             btnSwap.Enabled = on;
         }
 

@@ -220,7 +220,11 @@ namespace Test.Windows
             {
                 var mon = who.currentMon;
                 if (mon?.Moves == null || a.Slot < 0 || a.Slot >= mon.Moves.Count) return false;
-                who.currentMove = mon.Moves[a.Slot];
+                var chosen = mon.Moves[a.Slot];
+                if (mon.Moves.All(m => m.CurrentPP <= 0))
+                    who.currentMove = Struggle();             // nothing left: any button uses Struggle
+                else if (chosen.CurrentPP <= 0) return false;
+                else who.currentMove = chosen;
             }
             else if (a.Type == ActionType.Switch)
             {
@@ -242,6 +246,10 @@ namespace Test.Windows
             if (hostActed && clientActed) Fire(ResolveTurn());
             return true;
         }
+
+        // "???" type: no STAB, no weaknesses or immunities. Recoil is handled in BattleEngine.AfterDamage.
+        static Move Struggle() => new("Struggle", 50, 100, "???", 1, "Physical", 0, false, 0,
+            false, false, false, false, false, false, 0, 0, 0, 0, 0, 0, false);
 
         // ---- forced replacement after a faint ----
         bool replaceHost, replaceClient;   // who still has to choose a Pokémon before the next turn can start
@@ -378,6 +386,7 @@ namespace Test.Windows
             {
                 bool has = i < mon.Moves.Count;
                 mb[i].Text = has ? mon.Moves[i] : "-";
+                MonView.SetPP(mb[i], mon, i);
                 MonView.ApplyMoveColor(mb[i], has && i < mon.MoveTypes.Count ? mon.MoveTypes[i] : "");   // color by move type
             }
         }
@@ -507,6 +516,7 @@ namespace Test.Windows
             for (int i = 0; i < mb.Length; i++)
             {
                 int slot = i;                                   // capture a copy for the lambda
+                mb[i].Paint += MonView.PaintPP;
                 mb[i].Click += (_, _) => act(ActionType.Move, slot);
             }
 
@@ -535,7 +545,7 @@ namespace Test.Windows
 
         void SetActionsEnabled(bool on)
         {
-            foreach (var b in MoveButtons) b.Enabled = on && b.Text != "-";
+            foreach (var b in MoveButtons) b.Enabled = on && b.Text != "-" && MonView.HasPP(b);
             btnSwap.Enabled = on;
         }
 

@@ -27,6 +27,8 @@ namespace Test
         public bool HasSubstitute { get; set; }
         public List<string> Moves { get; set; } = new();   // move names in slot order: the action buttons use these
         public List<string> MoveTypes { get; set; } = new();   // move types in the same slot order: the buttons are colored by these
+        public List<int> PP { get; set; } = new();         // PP left, same slot order
+        public List<int> MaxPP { get; set; } = new();
         // add status / stat stages here later; the send/receive code doesn't change
 
         public static MonView From(Pkmon m) => new()
@@ -42,7 +44,31 @@ namespace Test
             HasSubstitute = m.SubstituteHP > 0,
             Moves = m.Moves?.Select(x => x.Name).ToList() ?? new List<string>(),
             MoveTypes = m.Moves?.Select(x => x.Type ?? "").ToList() ?? new List<string>(),
+            PP = m.Moves?.Select(x => x.CurrentPP).ToList() ?? new List<int>(),
+            MaxPP = m.Moves?.Select(x => x.PP).ToList() ?? new List<int>(),
         };
+
+        // ---- PP on the move buttons ----
+        sealed record PPInfo(string Label, bool Usable);
+
+        public static void SetPP(Button b, MonView mon, int slot)
+        {
+            bool has = slot < mon.PP.Count && slot < mon.MaxPP.Count;
+            bool allEmpty = mon.PP.All(p => p <= 0);   // then every button stays clickable (Struggle)
+            b.Tag = has ? new PPInfo($"{mon.PP[slot]}/{mon.MaxPP[slot]}", mon.PP[slot] > 0 || allEmpty) : null;
+            b.Invalidate();
+        }
+
+        public static bool HasPP(Button b) => b.Tag is not PPInfo info || info.Usable;
+
+        public static void PaintPP(object? sender, PaintEventArgs e)
+        {
+            if (sender is not Button b || b.Tag is not PPInfo info) return;
+            using var font = new Font(b.Font.FontFamily, 9F);
+            var area = new Rectangle(75, 0, b.Width, b.Height - 4);
+            TextRenderer.DrawText(e.Graphics, info.Label, font, area, b.Enabled ? b.ForeColor : SystemColors.GrayText,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.Bottom);
+        }
 
         // ---- move button colors (by move type) ----
         static readonly Dictionary<string, Color> TypeColorMap = new(StringComparer.OrdinalIgnoreCase)

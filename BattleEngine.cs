@@ -272,6 +272,9 @@ namespace Test
             if (!canMove || Key(move) is not ("protect" or "detect")) attacker.ProtectStreak = 0;
             if (!canMove) return;
 
+            // PP is only spent when the move is actually used (misses and failures count, lost turns don't)
+            if (move.CurrentPP > 0) move.CurrentPP--;
+
             Emit(BattleEventType.MoveUsed, attackerClient, text: $"{attacker.Name} used {move.Name}!", move: move.Name);
 
             // Weather moves (Rain Dance, Sunny Day, Sandstorm, Hail): replace the weather, which then lasts until replaced again
@@ -499,7 +502,7 @@ namespace Test
             }
             if (m.Status == "Paralyze" && Rng(c).Next(4) == 0)
             {
-                Emit(BattleEventType.Paralyze, c, text: $"{m.Name} is fully paralyzed!");
+                Emit(BattleEventType.Paralyze, c, text: $"{m.Name} is paralyzed and can't move!");
                 return false;
             }
             return true;
@@ -598,7 +601,7 @@ namespace Test
             {
                 case "absorb" or "megadrain" or "gigadrain" or "leechlife" or "drainpunch":
                     Apply(a, Math.Max(1, dealt / 2), $"{m.Name} drained energy!"); break;
-                case "takedown" or "submission":
+                case "takedown" or "submission" or "struggle":
                     Hurt(a, dealt / 4, $"{m.Name} is hit with recoil!"); break;
                 case "doubleedge" or "volttackle" or "bravebird" or "flareblitz":
                     Hurt(a, dealt / 3, $"{m.Name} is hit with recoil!"); break;
@@ -613,10 +616,20 @@ namespace Test
             if (m.Status == "Burn" || m.IsBurned) Hurt(c, m.MaxHP / 8, $"{m.Name} is hurt by its burn!");
             else if (m.Status == "Poison")
             {
-                int hp = m.BadlyPoisoned ? m.MaxHP * Math.Max(1, m.ToxicCounter) / 16 : m.MaxHP / 8;
-                if (m.BadlyPoisoned) m.ToxicCounter = Math.Min(15, Math.Max(1, m.ToxicCounter) + 1);
+                int hp;
+                if (m.BadlyPoisoned)
+                {
+                    int counter = Math.Max(1, m.ToxicCounter);
+                    hp = counter * Math.Max(1, m.MaxHP / 16);
+                    m.ToxicCounter = Math.Min(15, counter + 1);
+                }
+                else
+                {
+                    hp = Math.Max(1, m.MaxHP / 8);
+                }
                 Hurt(c, hp, $"{m.Name} is hurt by poison!");
             }
+
         }
 
         // Pursuit hits a Pokemon that is switching out, at double power, before it leaves
@@ -794,7 +807,7 @@ namespace Test
         "Normal", "Fighting", "Flying", "Poison", "Ground", "Rock", "Bug", "Ghost", "Steel"
     };
 
-        public static bool IsPhysical(string moveType) => PhysicalTypes.Contains(moveType);
+        public static bool IsPhysical(string moveType) => moveType == "???" || PhysicalTypes.Contains(moveType);   // "???" = Struggle
 
         public static int CalculateDamage(Pkmon attacker, Pkmon defender,
                                           Move move, DamageContext ctx)
