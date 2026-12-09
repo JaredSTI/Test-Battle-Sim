@@ -111,6 +111,15 @@ namespace Test.Animation
             RegisterMove(MoveAnimKind.OnSelf, "spotlight.png", "Recover", size: 400, durationMs: 1200, sound: "recover.wav");
             RegisterMove(MoveAnimKind.Arc, "poison.png", "Toxic", size: 64, arcHeight: 90);
 
+            // ---- status conditions (same options as moves). A missing picture still shakes the sprite. ----
+            RegisterMove(MoveAnimKind.OnSelf, "overheat.gif", "Status:Burn", size: 100, durationMs: 600, sprite: SpriteMoveKind.Shake);
+            RegisterMove(MoveAnimKind.OnSelf, "poison.png", "Status:Poison", size: 80, durationMs: 600, sprite: SpriteMoveKind.Shake);
+            RegisterMove(MoveAnimKind.OnSelf, "lightning.png", "Status:Paralyze", size: 120, durationMs: 600, sprite: SpriteMoveKind.Shake);
+            RegisterMove(MoveAnimKind.OnSelf, "sleep.png", "Status:Sleep", size: 80, durationMs: 800);
+            RegisterMove(MoveAnimKind.OnSelf, "freeze.png", "Status:Freeze", size: 140, durationMs: 700, sprite: SpriteMoveKind.Shake);
+            RegisterMove(MoveAnimKind.OnSelf, "confused.png", "Status:Confused", size: 100, durationMs: 700, sprite: SpriteMoveKind.Hop, spriteDistance: 8);
+            RegisterMove(MoveAnimKind.OnSelf, "fist.png", "Status:ConfusionHit", size: 64, durationMs: 400, sprite: SpriteMoveKind.Shake, spriteDistance: 8);
+
 
             // RegisterMove(MoveAnimKind.SkyDrop, "skyup.png", "Sky Attack", size: 90, durationMs: 1100, impact: "skydown.png", impactSize: 140);
             // RegisterMove(MoveAnimKind.Aimed, "horn.png", "Horn Attack", size: 80, durationMs: 500);

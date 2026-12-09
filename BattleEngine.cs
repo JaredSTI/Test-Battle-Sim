@@ -340,7 +340,8 @@ namespace Test
 
                 // "heavy" = took a quarter of its max HP or more in one hit (picks the big impact animation)
                 int dealt = hpBefore - defender.CurrentHP;
-                if (dealt > 0) Emit(BattleEventType.Damage, defenderClient, dealt, heavy: dealt * 4 >= defender.MaxHP);
+                bool superEffective = GetTypeEffectiveness(move.Type, defender.Type1, defender.Type2) >= 20;
+                if (dealt > 0) Emit(BattleEventType.Damage, defenderClient, dealt, heavy: superEffective || dealt * 2 >= defender.MaxHP);
 
                 // Dialogue line after the hit: nothing at all for normal (1x) effectiveness.
                 // Tenths: 20+ = 2x or more, 1..5 = 0.5x or less, 0 = immune.
@@ -483,7 +484,7 @@ namespace Test
             }
             if (m.Status == "Freeze")
             {
-                if (Rng(c).Next(100) >= 20 && Key(move) is not ("flamewheel" or "sacredfire")) { Say(c, $"{m.Name} is frozen solid!"); return false; }
+                if (Rng(c).Next(100) >= 20 && Key(move) is not ("flamewheel" or "sacredfire")) { Emit(BattleEventType.Freeze, c, text: $"{m.Name} is frozen solid!"); return false; }
                 m.Status = ""; Say(c, $"{m.Name} thawed out!");
             }
             if (m.ConfuseTurns > 0)
@@ -491,11 +492,12 @@ namespace Test
                 if (--m.ConfuseTurns == 0) Say(c, $"{m.Name} snapped out of confusion!");
                 else
                 {
-                    Say(c, $"{m.Name} is confused!");
+                    Emit(BattleEventType.Confused, c, text: $"{m.Name} is confused!");   // animation before it moves
                     if (Rng(c).Next(2) == 0)
                     {
                         int atk = ApplyStage(m.Atk, m.AtkStage), def = Math.Max(1, ApplyStage(m.Def, m.DefStage));
-                        Hurt(c, ((2 * m.Level / 5 + 2) * 40 * atk / def) / 50 + 2, "It hurt itself in its confusion!");
+                        Emit(BattleEventType.ConfusionHit, c, text: "It hurt itself in its confusion!");
+                        Hurt(c, ((2 * m.Level / 5 + 2) * 40 * atk / def) / 50 + 2, "");
                         return false;
                     }
                 }
@@ -613,7 +615,11 @@ namespace Test
             if (!CanAct(c)) return;
             var m = c.currentMon;
             m.Protected = false;
-            if (m.Status == "Burn" || m.IsBurned) Hurt(c, m.MaxHP / 8, $"{m.Name} is hurt by its burn!");
+            if (m.Status == "Burn" || m.IsBurned)
+            {
+                Emit(BattleEventType.Burn, c, text: $"{m.Name} is hurt by its burn!");
+                Hurt(c, m.MaxHP / 8, "");
+            }
             else if (m.Status == "Poison")
             {
                 int hp;
@@ -627,7 +633,8 @@ namespace Test
                 {
                     hp = Math.Max(1, m.MaxHP / 8);
                 }
-                Hurt(c, hp, $"{m.Name} is hurt by poison!");
+                Emit(BattleEventType.Poison, c, text: $"{m.Name} is hurt by poison!");   // poison and Toxic
+                Hurt(c, hp, "");
             }
 
         }

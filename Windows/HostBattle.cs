@@ -465,6 +465,9 @@ namespace Test.Windows
                     case BattleEventType.Poison:
                     case BattleEventType.Paralyze:
                     case BattleEventType.Sleep:
+                    case BattleEventType.Freeze:
+                    case BattleEventType.Confused:
+                    case BattleEventType.ConfusionHit:
                         Log(ev.Text);
                         await Animations.StatusAsync(box, ev.Type.ToString());
                         break;

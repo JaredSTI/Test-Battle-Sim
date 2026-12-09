@@ -151,7 +151,7 @@ namespace Test
     }
 
     // Things the engine reports so the windows can animate them, in the order they happened.
-    public enum BattleEventType { SwitchIn, SwitchOut, MoveUsed, Damage, Faint, Burn, Poison, Paralyze, Sleep, Effectiveness, Weather, StatChange }
+    public enum BattleEventType { SwitchIn, SwitchOut, MoveUsed, Damage, Faint, Burn, Poison, Paralyze, Sleep, Effectiveness, Weather, StatChange, Freeze, Confused, ConfusionHit }
 
     public class BattleEvent
     {

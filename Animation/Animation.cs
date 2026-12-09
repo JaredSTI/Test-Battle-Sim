@@ -402,8 +402,11 @@ namespace Test.Animation
             return bmp;
         }
 
-        // TODO: per-status art (burn / poison / paralyze / sleep); for now a small shake.
-        public static Task StatusAsync(Control box, string status) => ShakeAsync(box, 2, 300);
+        // Status animations are registered like moves, as "Status:<name>" (see MoveAnimations.cs).
+        public static async Task StatusAsync(Control box, string status)
+        {
+            if (!await PlayMoveAsync("Status:" + status, box, box)) await ShakeAsync(box, 2, 300);
+        }
 
         // Sets the weather picture: Sprites\weather\rain.gif / sandstorm.gif / drought.gif (drought = harsh sun).
         // weather: "Rain", "Sun", "Sandstorm" ("" or anything else, like Hail, hides the picture).
