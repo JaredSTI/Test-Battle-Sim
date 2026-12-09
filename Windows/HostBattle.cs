@@ -300,9 +300,21 @@ namespace Test.Windows
                 log = winner == null ? "Battle over: draw."
                     : winner == player ? "Battle over: the host wins!"
                     : "Battle over: the client wins!";
+                Fire(SaveRecord(winner, opp));
             }
             else RequireReplacements(opp);   // a faint ends the turn: replacement first, then a fresh turn
             await PushState(log);            // updates both windows and unlocks their buttons
+        }
+
+        // Saves the finished battle. Score = Pokémon left standing, host - client.
+        async Task SaveRecord(PlyerClient? winner, PlyerClient opp)
+        {
+            static int Left(PlyerClient p) => p.currentTeam?.party.Count(m => m != null && !m.IsFainted) ?? 0;
+
+            string host = Session.LocalName, client = Session.RemoteName;
+            string? winnerName = winner == null ? null : winner == player ? host : client;
+            string score = $"{Left(player)} - {Left(opp)}";
+            await Task.Run(() => Test.Sqlclientbattlerecord.BattleRecordDb.Add(host, client, winnerName, score, DateTime.Now));
         }
 
         // Builds the state of the battle (including whatever the engine queued), sends it to the client,

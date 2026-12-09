@@ -109,6 +109,7 @@ namespace Test.Animation
             RegisterMove(MoveAnimKind.OnSelf, "sparkle.gif", "Swords Dance", size: 200, durationMs: 1200, sound: "swords.wav");
             RegisterMove(MoveAnimKind.Quake, "", "Earthquake", durationMs: 3000, sound: "quake.mp3");
             RegisterMove(MoveAnimKind.OnSelf, "spotlight.png", "Recover", size: 400, durationMs: 1200, sound: "recover.wav");
+            RegisterMove(MoveAnimKind.Arc, "poison.png", "Toxic", size: 64, arcHeight: 90);
 
 
             // RegisterMove(MoveAnimKind.SkyDrop, "skyup.png", "Sky Attack", size: 90, durationMs: 1100, impact: "skydown.png", impactSize: 140);
