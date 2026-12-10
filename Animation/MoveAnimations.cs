@@ -24,8 +24,10 @@ namespace Test.Animation
                         // spawns above the defender and shoots straight DOWN onto it
         Quake,          // BOTH sprites shake violently side to side can add move pic NEED ON EARTHQUAKE AND FISSURE
 
-        Barrage         // several copies of the picture fly from the attacker one
-                        
+        Barrage,        // several copies of the picture fly from the attacker one
+
+        Explode         // the picture bursts outward on the defender, expanding fast, then fades away
+
     }
 
     // What the ATTACKER'S OWN SPRITE does during a move (on top of the picture animation, which is optional).
@@ -62,6 +64,8 @@ namespace Test.Animation
     // Barrage: Count = how many copies fly (default 5). Distance = how far from the defender's centre the misses can land
     //   (0 = a bit more than half the defender's size). DurationMs = each copy's flight time (default 350); copies launch
     //   90 ms apart. ImpactSound plays when the direct hit lands.
+    // Explode: Size = how big it gets. DurationMs = how long it takes to expand (default 250); it fades right after.
+    //   ImpactSound plays as the explosion starts.
     // X / Y and ImpactX / ImpactY = optional pixel offset of the move picture / the impact picture (+X right, +Y down).
     public sealed record MoveAnimDef(MoveAnimKind Kind, string Image, int Size = 64, int DurationMs = 0, int ArcHeight = 70,
                                      string? Impact = null, int ImpactSize = 0, int Distance = 0,
@@ -96,6 +100,8 @@ namespace Test.Animation
         //      RegisterMove(MoveAnimKind.Barrage, "rock.png", "Rock Blast", size: 48, count: 4, distance: 90, durationMs: 300);
         //      RegisterMove(MoveAnimKind.OnTargetImpact, "fist.png", "Mega Punch", x: -20, y: 10, impact: "hit.png", impactX: 15, impactY: -30);
         //
+        //      RegisterMove(MoveAnimKind.Explode, "boom.png", "Self-Destruct", size: 300, durationMs: 200);
+        //
         //  Pictures is in  Sprites\moves\<file>. A move that isn't listed, or whose picture file
         //  is missing, simply plays no animation & a missing impact picture just skips the burst.
         //  Move names must match the Moves table <<IMPORTANTT>> 
@@ -103,7 +109,7 @@ namespace Test.Animation
         private static void RegisterAllMoveAnimations()
         {
             RegisterMove(MoveAnimKind.OnTarget, "shoe.png", "High Jump Kick", size: 100);
-            RegisterMove(MoveAnimKind.OnTarget, "fist.png", "Mega Punch", size: 64, durationMs: 100, sprite: SpriteMoveKind.Lunge, spriteDistance: 400, sound: "hit.mp3");
+            RegisterMove(MoveAnimKind.OnTarget, "fist.png", "Mega Punch", size: 64, durationMs: 1000, sprite: SpriteMoveKind.Lunge, spriteDistance: 400, sound: "hit.mp3");
             RegisterMove(MoveAnimKind.OnTarget, "lightning.png", "Thunder", size: 280, sound: "lightning.mp3");
             RegisterMove(MoveAnimKind.OnTargetImpact, "fist.png", "Thunder Punch", size: 64, impact: "lightning.png", impactSize: 250, sprite: SpriteMoveKind.Lunge, spriteDistance: 400, sound: "hit.mp3", impactSound: "thunderpunchafter.mp3");
             RegisterMove(MoveAnimKind.SkyDrop, "overheat.gif", "Eruption", size: 64, impact: "overheat.gif", impactSize: 250);
@@ -113,7 +119,11 @@ namespace Test.Animation
             RegisterMove(MoveAnimKind.Quake, "", "Earthquake", durationMs: 3000, sound: "quake.mp3");
             RegisterMove(MoveAnimKind.OnSelf, "spotlight.png", "Recover", size: 400, durationMs: 1200, sound: "recover.wav");
             RegisterMove(MoveAnimKind.Arc, "poison.png", "Toxic", size: 64, arcHeight: 90);
-
+            RegisterMove(MoveAnimKind.OnTarget, "whitebeam.gif", "Bullshit", size: 700, durationMs: 1500, sound: "blast.mp3");
+            RegisterMove(MoveAnimKind.OnTarget, "explosion.gif", "Explosion", size: 100, sound: "explosion.mp3");
+            RegisterMove(MoveAnimKind.OnTarget, "fist.png", "Mach Punch", size: 64, durationMs: 100, sprite: SpriteMoveKind.Lunge, spriteDistance: 500, sound: "hit.mp3");
+            RegisterMove(MoveAnimKind.Explode, "", "Self-Destruct", size: 300, durationMs: 200);
+            RegisterMove(MoveAnimKind.Explode, "", "Explosion", size: 300, durationMs: 200);
             // ---- status conditions (same options as moves). A missing picture still shakes the sprite. ----
             RegisterMove(MoveAnimKind.OnSelf, "overheat.gif", "Status:Burn", size: 100, durationMs: 600, sprite: SpriteMoveKind.Shake);
             RegisterMove(MoveAnimKind.OnSelf, "poison.png", "Status:Poison", size: 80, durationMs: 600, sprite: SpriteMoveKind.Shake);
@@ -122,7 +132,7 @@ namespace Test.Animation
             RegisterMove(MoveAnimKind.OnSelf, "sleep.png", "Status:Sleep", size: 80, durationMs: 800);
             RegisterMove(MoveAnimKind.OnSelf, "freeze.png", "Status:Freeze", size: 140, durationMs: 700, sprite: SpriteMoveKind.Shake);
             RegisterMove(MoveAnimKind.OnSelf, "confused.gif", "Status:Confused", size: 150, durationMs: 1500, y: -30, sprite: SpriteMoveKind.Hop, spriteDistance: 8, sound: "confused.wav");
-            RegisterMove(MoveAnimKind.OnSelf, "fist.png", "Status:ConfusionHit", size: 64, durationMs: 400,sprite: SpriteMoveKind.Shake, spriteDistance: 8);
+            RegisterMove(MoveAnimKind.OnSelf, "fist.png", "Status:ConfusionHit", size: 64, durationMs: 400, sprite: SpriteMoveKind.Shake, spriteDistance: 8);
 
 
             // RegisterMove(MoveAnimKind.SkyDrop, "skyup.png", "Sky Attack", size: 90, durationMs: 1100, impact: "skydown.png", impactSize: 140);
@@ -151,6 +161,8 @@ namespace Test.Animation
 
         private const int BarrageStaggerMs = 90;   // gap between image barrage
         private const int BarrageFadeMs = 150;     // fade barrage
+
+        private const int ExplodeFadeMs = 200;     // fade after the explosion finishes expanding
 
         public static void RegisterMove(MoveAnimKind kind, string image, string move, int size = 64, int durationMs = 0,
                                         int arcHeight = 70, string? impact = null, int impactSize = 0, int distance = 0,
@@ -269,6 +281,7 @@ namespace Test.Animation
             MoveAnimKind.SkyDrop => 1000,
             MoveAnimKind.Quake => 900,
             MoveAnimKind.Barrage => 350,   // per copy
+            MoveAnimKind.Explode => 250,   // expand time only
             _ => 500
         };
 
@@ -477,7 +490,7 @@ namespace Test.Animation
                 if (def.Sprite == SpriteMoveKind.Lunge)
                 {
                     await SlideSpriteAsync(mover, home, lunge, 0, 1, LungeOutMs);   // dash in first...
-                    from = new Point(from.X + lunge.X, from.Y + lunge.Y);                 
+                    from = new Point(from.X + lunge.X, from.Y + lunge.Y);
                 }
                 else if (def.Sprite != SpriteMoveKind.None)
                     spriteTask = SelfMotionAsync(def.Sprite, mover, home, def.SpriteDistance, ms);   // runs alongside the picture
@@ -718,6 +731,34 @@ namespace Test.Animation
                                 }
                             });
                             Impact();   // in case the frames skipped past the direct hit
+                            break;
+                        }
+
+                    case MoveAnimKind.Explode:
+                        {
+                            Point spot = to + new Size(off);
+                            int startSize = Math.Max(1, size / 10);
+                            PlaceCentred(pb, spot.X, spot.Y, startSize, startSize);
+                            pb.Visible = true;
+                            Impact();
+
+                            // 1) blows up: very fast at first, slowing as it reaches full size
+                            await TweenAsync(ms, t =>
+                            {
+                                double e = 1 - Math.Pow(1 - t, 3);   // ease-out
+                                int w = Math.Max(1, (int)(startSize + (size - startSize) * e));
+                                PlaceCentred(pb, spot.X, spot.Y, w, w);
+                                pb.Invalidate();
+                            });
+
+                            // 2) keeps drifting outward while fading away
+                            await TweenAsync(ExplodeFadeMs, t =>
+                            {
+                                int w = Math.Max(1, (int)(size * (1 + 0.25 * t)));
+                                PlaceCentred(pb, spot.X, spot.Y, w, w);
+                                pb.Opacity = (float)(1 - t);
+                                pb.Invalidate();
+                            });
                             break;
                         }
 

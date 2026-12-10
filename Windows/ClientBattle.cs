@@ -3,20 +3,22 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using System.Windows.Forms;
 using Test.Animation;
 using Test.Connection;
+using Test.Music;
 using Test.Pkms;
 using static System.Collections.Specialized.BitVector32;
-using System.Drawing.Drawing2D;
 
 namespace Test.Windows
 {
     public partial class ClientBattle : Form
     {
+        private bool playedBG = false;
         private readonly NetworkSession session;
         PlyerClient player = new PlyerClient();
         List<PartySlot> myParty = new();
@@ -47,6 +49,7 @@ namespace Test.Windows
 
             Log($"Connected to {session.RemoteName}. Waiting for the host to start the battle...");
             SendTeam();                        // the host won't start without client sent team
+            
         }
 
         private void Session_OnMessageReceived(string message)
@@ -65,6 +68,7 @@ namespace Test.Windows
                 if (st == null) return;
 
                 Fire(ShowState(st, asHost: false));   // plays the engine queed events DO NOT TOUCH STATE
+                //rtxtDialogue.ScrollToCaret();
                 return;
             }
 
@@ -275,6 +279,12 @@ namespace Test.Windows
             await animLock.WaitAsync();
             try
             {
+                if(!playedBG)
+                {
+                    BgPlayer.PlayBG();
+                    playedBG = true;
+                }
+                
                 await PlayEvents(st.Events, asHost);
                 SyncParty(asHost ? st.HostParty : st.ClientParty);
                 Animations.SetWeather(weatherBox, st.Weather);   // final state wins, in case an event was missed
@@ -349,9 +359,11 @@ namespace Test.Windows
         {
             SetActionsEnabled(false);
             if (forfeitBtn != null) forfeitBtn.Enabled = false;
+            BgPlayer.stopBG();
+            //session.
         }
 
-        void Log(string text) { if (text.Length > 0) rtxtDialogue.AppendText(text + "\n"); }
+        void Log(string text) { if (text.Length > 0) rtxtDialogue.AppendText(text + "\n"); rtxtDialogue.ScrollToCaret(); }
 
         // Runs a Task without awaiting it, but shows any exception in the dialogue box instead of swallowing it silently.
         void Fire(Task task) =>

@@ -68,5 +68,19 @@ namespace Test.Music
                 Console.WriteLine($"File not found: {filePath}");
             }
         }
+        public static void stopBG()
+        {
+            if (player != null)
+            {
+                player.Stop();
+                player.Dispose();
+                player = null;
+            }
+            if (reader != null)
+            {
+                reader.Dispose();
+                reader = null;
+            }
+        }
     }
 }

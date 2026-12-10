@@ -463,7 +463,8 @@ namespace Test.Pkms
         (383, 'Groudon', 'Ground', NULL, 'Drought', NULL, 100, 150, 140, 100, 90, 90),
         (384, 'Rayquaza', 'Dragon', 'Flying', 'Air Lock', NULL, 105, 150, 90, 150, 90, 95),
         (385, 'Jirachi', 'Steel', 'Psychic', 'Serene Grace', NULL, 100, 100, 100, 100, 100, 100),
-        (386, 'Deoxys', 'Psychic', NULL, 'Pressure', NULL, 50, 150, 50, 150, 50, 150);
+        (386, 'Deoxys', 'Psychic', NULL, 'Pressure', NULL, 50, 150, 50, 150, 50, 150),
+        (387, 'Xander', 'Normal', NULL, 'Pressure', NULL, 60, 200, 55, 90, 60, 70);
 
         INSERT INTO Moves VALUES
         (1, 'Pound', 40, 100, 'Normal', 56, 'Physical', 0, 0, NULL, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
@@ -819,7 +820,8 @@ namespace Test.Pkms
         (351, 'Shock Wave', 60, NULL, 'Electric', 32, 'Special', 0, 0, NULL, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
         (352, 'Water Pulse', 60, 100, 'Water', 32, 'Special', 0, 1, 20, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
         (353, 'Doom Desire', 120, 85, 'Steel', 8, 'Physical', 0, 0, NULL, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
-        (354, 'Psycho Boost', 140, 90, 'Psychic', 8, 'Special', 0, 0, NULL, 0, 0, 0, 0, 1, 0, 0, 0, 0, -2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);";
+        (354, 'Psycho Boost', 140, 90, 'Psychic', 8, 'Special', 0, 0, NULL, 0, 0, 0, 0, 1, 0, 0, 0, 0, -2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+        (355, 'Bullshit', 1500, 100, 'Normal', 8, 'Physical', 0, 0, NULL, 0, 0, 0, 0, 1, 0, 0, 0, 0, -2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);";
 
                 // One transaction: if anything fails, nothing is half-created.
                 using (var tx = connection.BeginTransaction())

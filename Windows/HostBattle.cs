@@ -316,6 +316,7 @@ namespace Test.Windows
                     : winner == player ? "Battle over: the host wins!"
                     : "Battle over: the client wins!";
                 Fire(SaveRecord(winner, opp));
+                BgPlayer.stopBG();
             }
             else RequireReplacements(opp);   // a faint ends the turn: replacement first, then a fresh turn
             await PushState(log);            // updates both windows and unlocks their buttons
@@ -358,6 +359,7 @@ namespace Test.Windows
             };
             await Session.BroadcastAsync("STATE|" + JsonSerializer.Serialize(state, Wire.Opts));   // the client starts animating
             await ShowState(state, asHost: true);                                                // and so do we
+            //rtxtDialogue.ScrollToCaret();
             if (hostActed) SetActionsEnabled(false);                                             // we already chose, waiting on them
         }
 
@@ -571,7 +573,7 @@ namespace Test.Windows
             if (forfeitBtn != null) forfeitBtn.Enabled = false;
         }
 
-        void Log(string text) { if (text.Length > 0) rtxtDialogue.AppendText(text + "\n"); }
+        void Log(string text) { if (text.Length > 0) rtxtDialogue.AppendText(text + "\n"); rtxtDialogue.ScrollToCaret(); }
 
         // Runs a Task without awaiting it, but shows any exception in the dialogue box instead of swallowing it silently.
         void Fire(Task task) =>
