@@ -82,7 +82,7 @@ namespace Test.Windows
         {
             this.session = s;
             s.OnMessageReceived += Session_OnMessageReceived;
-            FormClosed += (_, _) => s.OnMessageReceived -= Session_OnMessageReceived;
+            FormClosed += (_, _) => { s.OnMessageReceived -= Session_OnMessageReceived; s.Close(); BgPlayer.stopBG(); };
         }
 
         private void Session_OnMessageReceived(string message)
@@ -317,7 +317,7 @@ namespace Test.Windows
                     : "Battle over: the client wins!";
                 Fire(SaveRecord(winner, opp));
                 BgPlayer.stopBG();
-                
+
             }
             else RequireReplacements(opp);   // a faint ends the turn: replacement first, then a fresh turn
             await PushState(log);            // updates both windows and unlocks their buttons
@@ -359,6 +359,7 @@ namespace Test.Windows
                 Events = events,
             };
             await Session.BroadcastAsync("STATE|" + JsonSerializer.Serialize(state, Wire.Opts));   // the client starts animating
+            if (state.Over) Session.Close();
             await ShowState(state, asHost: true);                                                // and so do we
             //rtxtDialogue.ScrollToCaret();
             if (hostActed) SetActionsEnabled(false);                                             // we already chose, waiting on them

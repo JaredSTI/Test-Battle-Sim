@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Net.Sockets;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Test.Connection
@@ -30,6 +31,24 @@ namespace Test.Connection
 
         // Fires (on a background thread) whenever a player joins or leaves. Read ConnectedPlayers.Count for the new total.
         public event Action? ConnectedPlayersChanged;
+
+        private CancellationTokenSource lifetime = new();
+        public CancellationToken Closed => lifetime.Token;
+
+        public void Close()
+        {
+            var old = lifetime;
+            lifetime = new CancellationTokenSource();
+            old.Cancel();
+
+            foreach (var player in ConnectedPlayers.ToArray())
+                player.Close();
+            ConnectedPlayers.Clear();
+
+            ClientConnection?.Close();
+            ClientConnection = null;
+            ConnectedPlayersChanged?.Invoke();
+        }
 
         /// <summary>
         /// Call this once on the Client right after JoinLobbyAsync succeeds
@@ -82,9 +101,8 @@ namespace Test.Connection
 
         private async Task SendToAllClientsAsync(string message, TcpClient? excludeClient = null)
         {
-            for (int i = ConnectedPlayers.Count - 1; i >= 0; i--)
+            foreach (var player in ConnectedPlayers.ToArray())
             {
-                var player = ConnectedPlayers[i];
                 if (player == excludeClient) continue;
 
                 try
@@ -96,8 +114,8 @@ namespace Test.Connection
                 }
                 catch
                 {
-                    ConnectedPlayers.RemoveAt(i);
-                    ConnectedPlayersChanged?.Invoke();
+                    if (ConnectedPlayers.Remove(player))
+                        ConnectedPlayersChanged?.Invoke();
                 }
             }
         }

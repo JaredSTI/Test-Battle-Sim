@@ -25,6 +25,8 @@ namespace Test.Connection
         {
             TcpListener tcpListener = null;
             UdpClient udpServer = null;
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, session.Closed);
+            ct = linked.Token;
 
             try
             {

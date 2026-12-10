@@ -45,11 +45,11 @@ namespace Test.Windows
             WireActionButtons(SendAction);
             SetActionsEnabled(false);          // locked until the host sends STATE
             session.OnMessageReceived += Session_OnMessageReceived;
-            FormClosed += (_, _) => session.OnMessageReceived -= Session_OnMessageReceived;
+            FormClosed += (_, _) => { session.OnMessageReceived -= Session_OnMessageReceived; session.Close(); BgPlayer.stopBG(); };
 
             Log($"Connected to {session.RemoteName}. Waiting for the host to start the battle...");
             SendTeam();                        // the host won't start without client sent team
-            
+
         }
 
         private void Session_OnMessageReceived(string message)
@@ -279,12 +279,12 @@ namespace Test.Windows
             await animLock.WaitAsync();
             try
             {
-                if(!playedBG)
+                if (!playedBG)
                 {
                     BgPlayer.PlayBG();
                     playedBG = true;
                 }
-                
+
                 await PlayEvents(st.Events, asHost);
                 SyncParty(asHost ? st.HostParty : st.ClientParty);
                 Animations.SetWeather(weatherBox, st.Weather);   // final state wins, in case an event was missed
@@ -360,7 +360,7 @@ namespace Test.Windows
             SetActionsEnabled(false);
             if (forfeitBtn != null) forfeitBtn.Enabled = false;
             BgPlayer.stopBG();
-            //session.
+            session.Close();
         }
 
         void Log(string text) { if (text.Length > 0) rtxtDialogue.AppendText(text + "\n"); rtxtDialogue.ScrollToCaret(); }
