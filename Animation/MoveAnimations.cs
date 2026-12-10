@@ -13,31 +13,31 @@ namespace Test.Animation
     // The ways a move can be animated.
     public enum MoveAnimKind
     {
-        OnTarget,       // the picture appears on the defender (pops in, stays a moment)
+        OnTarget,       // the picture appears on the defender simple popin
         OnSelf,         // the same, but on the ATTACKER itself (boosting / self-targeting moves like Swords Dance, Recover).
-                        // Plain by default: no sprite shake and no impact burst unless you ask (sprite: Shake / impact: "x.png").
+                        // Plain by default: no sprite shake and no impact burst unless parameter sprite: Shake / impact: "x.png"
         OnTargetImpact, // like OnTarget, but on impact a second picture bursts out and fades, and the first fades too
         Straight,       // the picture flies in a straight line from the attacker to the defender
         Arc,            // the picture is thrown from the attacker to the defender in an arc
         Aimed,          // the picture pops in just in front of the attacker, pointed at the defender, holds, then pops out and fades
         SkyDrop,        // the picture shoots straight UP from the attacker and leaves the window; then a second picture
-                        // spawns above the defender and shoots straight DOWN onto it (Sky Attack, Fly, Bounce, Hurricane ...)
-        Quake,          // BOTH sprites shake violently side to side (Earthquake, Magnitude, Fissure ...).
-                        // The picture is optional: if given, it pops in on the defender during the shaking and fades at the end.
-        Barrage         // several copies of the picture fly from the attacker one after another: one hits the defender
-                        // dead-centre, the rest land at random spots around it (Pin Missile, Bullet Seed, Rock Blast ...)
+                        // spawns above the defender and shoots straight DOWN onto it
+        Quake,          // BOTH sprites shake violently side to side can add move pic NEED ON EARTHQUAKE AND FISSURE
+
+        Barrage         // several copies of the picture fly from the attacker one
+                        
     }
 
     // What the ATTACKER'S OWN SPRITE does during a move (on top of the picture animation, which is optional).
     public enum SpriteMoveKind
     {
-        None,   // the sprite stays put
-        Lunge,  // dashes toward the opponent, THEN the picture animation plays, then the sprite returns (contact moves)
-        Hop,    // hops up and down twice while the picture plays (boosting moves)
-        Shake   // shivers in place while the picture plays (Howl, Growl ...)
+        None,   // none
+        Lunge,  // dashes toward the opponent animation then go back
+        Hop,    // hops up 
+        Shake   // hakes in place self explanatory
     }
 
-    // How one move is animated. Image = file name inside Sprites\moves (png / gif; gifs animate).
+    // Image = file name inside Sprites\moves (png / gif; gifs animate).
     // Size = box size in pixels. DurationMs = 0 uses the default for the kind. ArcHeight only matters for Arc.
     // Impact / ImpactSize only matter for OnTargetImpact: the burst picture, and its size (0 = 1.5 x Size).
     // Sprite = what the attacker's own sprite does; SpriteDistance = pixels (Lunge: how far it dashes, 0 = 45% of the way
@@ -62,16 +62,18 @@ namespace Test.Animation
     // Barrage: Count = how many copies fly (default 5). Distance = how far from the defender's centre the misses can land
     //   (0 = a bit more than half the defender's size). DurationMs = each copy's flight time (default 350); copies launch
     //   90 ms apart. ImpactSound plays when the direct hit lands.
+    // X / Y and ImpactX / ImpactY = optional pixel offset of the move picture / the impact picture (+X right, +Y down).
     public sealed record MoveAnimDef(MoveAnimKind Kind, string Image, int Size = 64, int DurationMs = 0, int ArcHeight = 70,
                                      string? Impact = null, int ImpactSize = 0, int Distance = 0,
                                      SpriteMoveKind Sprite = SpriteMoveKind.None, int SpriteDistance = 0,
                                      string? Sound = null, string? ImpactSound = null,
-                                     int SoundDelayMs = 0, int ImpactSoundDelayMs = 0, int Count = 5);
+                                     int SoundDelayMs = 0, int ImpactSoundDelayMs = 0, int Count = 5,
+                                     int X = 0, int Y = 0, int ImpactX = 0, int ImpactY = 0);
 
     public static partial class Animations
     {
         // =====================================================================================
-        //  PLUG IN MOVES HERE
+        //  PUT MOVES HERE NIGG
         //
         //  One line per move (or several moves sharing one picture):
         //      RegisterMove(MoveAnimKind.Straight, "ember.png", "Ember", size: 64);
@@ -92,17 +94,18 @@ namespace Test.Animation
         //      RegisterMove(MoveAnimKind.Quake, "", "Earthquake", sound: "rumble.wav", soundDelay: 200);   // sound 0.2s late
         //      RegisterMove(MoveAnimKind.Barrage, "seed.png", "Bullet Seed", size: 32, count: 6);          // 1 hit, 5 misses
         //      RegisterMove(MoveAnimKind.Barrage, "rock.png", "Rock Blast", size: 48, count: 4, distance: 90, durationMs: 300);
+        //      RegisterMove(MoveAnimKind.OnTargetImpact, "fist.png", "Mega Punch", x: -20, y: 10, impact: "hit.png", impactX: 15, impactY: -30);
         //
-        //  Pictures live in  Sprites\moves\<file>. A move that isn't listed, or whose picture file
-        //  is missing, simply plays no animation (a missing impact picture just skips the burst).
-        //  Move names must match the Moves table exactly (case doesn't matter).
+        //  Pictures is in  Sprites\moves\<file>. A move that isn't listed, or whose picture file
+        //  is missing, simply plays no animation & a missing impact picture just skips the burst.
+        //  Move names must match the Moves table <<IMPORTANTT>> 
         // =====================================================================================
         private static void RegisterAllMoveAnimations()
         {
             RegisterMove(MoveAnimKind.OnTarget, "shoe.png", "High Jump Kick", size: 100);
             RegisterMove(MoveAnimKind.OnTarget, "fist.png", "Mega Punch", size: 64, durationMs: 100, sprite: SpriteMoveKind.Lunge, spriteDistance: 400, sound: "hit.mp3");
             RegisterMove(MoveAnimKind.OnTarget, "lightning.png", "Thunder", size: 280, sound: "lightning.mp3");
-            RegisterMove(MoveAnimKind.OnTargetImpact, "fist.png", "Thunder Punch", size: 64, impact: "lightning.png", impactSize: 250, sprite: SpriteMoveKind.Lunge, spriteDistance: 400, sound: "hit.mp3", impactSound: "lightning.mp3");
+            RegisterMove(MoveAnimKind.OnTargetImpact, "fist.png", "Thunder Punch", size: 64, impact: "lightning.png", impactSize: 250, sprite: SpriteMoveKind.Lunge, spriteDistance: 400, sound: "hit.mp3", impactSound: "thunderpunchafter.mp3");
             RegisterMove(MoveAnimKind.SkyDrop, "overheat.gif", "Eruption", size: 64, impact: "overheat.gif", impactSize: 250);
             RegisterMove(MoveAnimKind.Barrage, "overheat.gif", "Overheat", size: 100, count: 5, distance: 200, durationMs: 700);
             RegisterMove(MoveAnimKind.Aimed, "waterpump.gif", "Hydro Pump", size: 400, durationMs: 2400);
@@ -114,11 +117,12 @@ namespace Test.Animation
             // ---- status conditions (same options as moves). A missing picture still shakes the sprite. ----
             RegisterMove(MoveAnimKind.OnSelf, "overheat.gif", "Status:Burn", size: 100, durationMs: 600, sprite: SpriteMoveKind.Shake);
             RegisterMove(MoveAnimKind.OnSelf, "poison.png", "Status:Poison", size: 80, durationMs: 600, sprite: SpriteMoveKind.Shake);
+            RegisterMove(MoveAnimKind.OnSelf, "poison.png", "Status:PoisonHit", size: 60, durationMs: 350, sprite: SpriteMoveKind.Shake, spriteDistance: 6, y: -20);
             RegisterMove(MoveAnimKind.OnSelf, "lightning.png", "Status:Paralyze", size: 120, durationMs: 600, sprite: SpriteMoveKind.Shake);
             RegisterMove(MoveAnimKind.OnSelf, "sleep.png", "Status:Sleep", size: 80, durationMs: 800);
             RegisterMove(MoveAnimKind.OnSelf, "freeze.png", "Status:Freeze", size: 140, durationMs: 700, sprite: SpriteMoveKind.Shake);
-            RegisterMove(MoveAnimKind.OnSelf, "confused.gif", "Status:Confused", size: 150, durationMs: 1500, sprite: SpriteMoveKind.Hop, spriteDistance: 8, sound: "confused.wav");
-            RegisterMove(MoveAnimKind.OnSelf, "fist.png", "Status:ConfusionHit", size: 64, durationMs: 400, sprite: SpriteMoveKind.Shake, spriteDistance: 8);
+            RegisterMove(MoveAnimKind.OnSelf, "confused.gif", "Status:Confused", size: 150, durationMs: 1500, y: -30, sprite: SpriteMoveKind.Hop, spriteDistance: 8, sound: "confused.wav");
+            RegisterMove(MoveAnimKind.OnSelf, "fist.png", "Status:ConfusionHit", size: 64, durationMs: 400,sprite: SpriteMoveKind.Shake, spriteDistance: 8);
 
 
             // RegisterMove(MoveAnimKind.SkyDrop, "skyup.png", "Sky Attack", size: 90, durationMs: 1100, impact: "skydown.png", impactSize: 140);
@@ -131,32 +135,32 @@ namespace Test.Animation
             //RegisterMove(MoveAnimKind.OnSelf, "shine.png", "Agility", size: 90, durationMs: 700);
         }
 
-        // ---------------------------------------------------------------------------------------
-        //  Everything below is the machinery; adding moves never needs changes here.
-        // ---------------------------------------------------------------------------------------
+
+        // ANIMATION
 
         private static readonly Dictionary<string, MoveAnimDef> MoveAnimDefs = new(StringComparer.OrdinalIgnoreCase);
         private static bool moveAnimsRegistered;
 
         private static string MovesDir => Path.Combine(AppContext.BaseDirectory, "Sprites", "moves");
 
-        private const int AimedPopInMs = 120;   // how long an Aimed picture takes to pop in
-        private const int AimedOutMs = 200;     // how long it takes to pop out and fade after holding
+        private const int AimedPopInMs = 120;   // aimed delay
+        private const int AimedOutMs = 200;     // aimed pop out delay
 
-        private const double QuakeStepMs = 30;  // how often the Quake shaking jumps to the other side
+        private const double QuakeStepMs = 30;  // image shaking frequency
         private static readonly Random AnimRng = new();
 
-        private const int BarrageStaggerMs = 90;   // gap between Barrage launches
-        private const int BarrageFadeMs = 150;     // how long each Barrage copy takes to fade after landing
+        private const int BarrageStaggerMs = 90;   // gap between image barrage
+        private const int BarrageFadeMs = 150;     // fade barrage
 
         public static void RegisterMove(MoveAnimKind kind, string image, string move, int size = 64, int durationMs = 0,
                                         int arcHeight = 70, string? impact = null, int impactSize = 0, int distance = 0,
                                         SpriteMoveKind sprite = SpriteMoveKind.None, int spriteDistance = 0,
                                         string? sound = null, string? impactSound = null,
-                                        int soundDelay = 0, int impactSoundDelay = 0, int count = 5)
+                                        int soundDelay = 0, int impactSoundDelay = 0, int count = 5,
+                                        int x = 0, int y = 0, int impactX = 0, int impactY = 0)
             => MoveAnimDefs[move] = new MoveAnimDef(kind, image, size, durationMs, arcHeight, impact, impactSize, distance,
                                                     sprite, spriteDistance, sound, impactSound, soundDelay, impactSoundDelay,
-                                                    count);
+                                                    count, x, y, impactX, impactY);
 
         // A move where only the attacker's sprite moves (no picture): RegisterSpriteMove(SpriteMoveKind.Lunge, "Tackle");
         public static void RegisterSpriteMove(SpriteMoveKind sprite, string move, int spriteDistance = 0,
@@ -196,7 +200,6 @@ namespace Test.Animation
             foreach (var m in moves) RegisterMove(kind, image, m, sprite: sprite);
         }
 
-        // ---- the attacker's own sprite ----
         // A see-through copy of a sprite (same picture, same spot), shown on top; the real sprite is hidden meanwhile.
         private static SeeThroughPictureBox? MakeSpriteStandIn(Control sprite)
         {
@@ -218,7 +221,7 @@ namespace Test.Animation
 
         private const int LungeOutMs = 160, LungeBackMs = 220;
 
-        // where a Lunge ends up, relative to the sprite's home spot: toward the opponent, 'distance' px (0 = 45% of the gap)
+        //lunge towards enemySpirte
         private static Point LungeOffset(Point from, Point to, int distance)
         {
             double dx = to.X - from.X, dy = to.Y - from.Y, len = Math.Sqrt(dx * dx + dy * dy);
@@ -227,7 +230,7 @@ namespace Test.Animation
             return new Point((int)(dx / len * d), (int)(dy / len * d));
         }
 
-        // moves the sprite from home + offset*k0 to home + offset*k1 (k = 0 home, 1 fully lunged), eased
+        //slide itsdelf
         private static Task SlideSpriteAsync(Control box, Point home, Point offset, double k0, double k1, int ms) =>
             TweenAsync(ms, t =>
             {
@@ -287,10 +290,9 @@ namespace Test.Animation
             finally { host.Controls.Remove(decoy); }
         }
 
-        /// <summary>
-        /// Plays the animation registered for moveName from attackerBox (the attacker's sprite) to defenderBox.
-        /// Returns false, having done nothing, if the move has no animation or its picture file is missing.
-        /// </summary>
+        // Plays the animation registered for moveName from attackerBox to defenderBox.
+        // Returns false, having done nothing, if the move has no animation or its picture file is missing.
+
         public static async Task<bool> PlayMoveAsync(string? moveName, Control attackerBox, Control defenderBox)
         {
             if (string.IsNullOrEmpty(moveName)) return false;
@@ -342,16 +344,15 @@ namespace Test.Animation
             static float FadeAfter(double t, double start)
                 => (float)Math.Clamp(1 - (t - start) / (1 - start), 0, 1);
 
+            Point off = new(def.X, def.Y), impactOff = new(def.ImpactX, def.ImpactY);
+
             Point home = attackerBox.Location;
             Point lunge = def.Sprite == SpriteMoveKind.Lunge ? LungeOffset(from, to, def.SpriteDistance) : Point.Empty;
 
-            // A plain sprite PictureBox can't draw over (or under) the other sprite: where they overlap it would cut a
-            // hole in it. So while the sprite moves, a see-through stand-in (drawn on top, painting the sprites under it)
-            // takes its place, and the real sprite is hidden until the motion is over.
+            //duplicate box that is fully transaparent cuz of seethroughpicbox class
             bool spriteWasVisible = attackerBox.Visible;
 
-            // Pause both sprites' gifs while effects are on screen (a disabled PictureBox stops animating), so every
-            // box that repaints a sprite underneath it draws the same frame as the sprite itself.
+            // Pause both sprites' gifs while effects are on screen (a disabled PictureBox stops animating), so every repaint is not killed by frames
             bool attackerWasEnabled = attackerBox.Enabled, defenderWasEnabled = defenderBox.Enabled;
             attackerBox.Enabled = false;
             defenderBox.Enabled = false;
@@ -406,7 +407,7 @@ namespace Test.Animation
                     if (!noPicture)
                     {
                         qpb = NewBox(path, size);
-                        PlaceCentred(qpb, to.X, to.Y, 1, 1);
+                        PlaceCentred(qpb, to.X + off.X, to.Y + off.Y, 1, 1);
                         qpb.Visible = true;
                     }
 
@@ -431,7 +432,7 @@ namespace Test.Animation
                         {
                             double s = EaseOutBack(Math.Min(1.0, t / 0.2));
                             int w = Math.Max(1, (int)(size * s));
-                            PlaceCentred(qpb, to.X, to.Y, w, w);
+                            PlaceCentred(qpb, to.X + off.X, to.Y + off.Y, w, w);
                             qpb.Opacity = FadeAfter(t, 0.7);
                             qpb.Invalidate();
                         }
@@ -476,7 +477,7 @@ namespace Test.Animation
                 if (def.Sprite == SpriteMoveKind.Lunge)
                 {
                     await SlideSpriteAsync(mover, home, lunge, 0, 1, LungeOutMs);   // dash in first...
-                    from = new Point(from.X + lunge.X, from.Y + lunge.Y);                 // ...pictures that start at the attacker start from here
+                    from = new Point(from.X + lunge.X, from.Y + lunge.Y);                 
                 }
                 else if (def.Sprite != SpriteMoveKind.None)
                     spriteTask = SelfMotionAsync(def.Sprite, mover, home, def.SpriteDistance, ms);   // runs alongside the picture
@@ -487,17 +488,17 @@ namespace Test.Animation
                     case MoveAnimKind.OnSelf when def.Impact == null:   // (OnSelf with an impact picture is handled by the impact case below)
                         {
                             // OnTarget lands on the defender, OnSelf on the attacker
-                            Point spot = def.Kind == MoveAnimKind.OnSelf ? from : to;
+                            Point spot = (def.Kind == MoveAnimKind.OnSelf ? from : to) + new Size(off);
                             PlaceCentred(pb, spot.X, spot.Y, 1, 1);
                             pb.Visible = true;
                             Impact();
                             await TweenAsync(ms, t =>
                             {
-                                // pops in during the first quarter (overshoots a little), then stays until it is removed
+                                // pops in during the first quarter image
                                 double s = EaseOutBack(Math.Min(1.0, t / 0.25));
                                 int w = Math.Max(1, (int)(size * s));
                                 PlaceCentred(pb, spot.X, spot.Y, w, w);
-                                pb.Invalidate();   // keeps an animated sprite underneath moving while the box sits still
+                                pb.Invalidate();   // moving sprite while image on top
                             });
                         }
                         break;
@@ -506,7 +507,8 @@ namespace Test.Animation
                     case MoveAnimKind.OnTargetImpact:
                         {
                             const double impactAt = 0.3;   // fraction of the animation when the hit lands
-                            Point spot = def.Kind == MoveAnimKind.OnSelf ? from : to;   // the burst lands on the user for OnSelf
+                            Point baseSpot = def.Kind == MoveAnimKind.OnSelf ? from : to;   // the burst lands on the user for OnSelf
+                            Point spot = baseSpot + new Size(off), burstSpot = baseSpot + new Size(impactOff);
 
                             string? impactPath = def.Impact == null ? null : Path.Combine(MovesDir, def.Impact);
                             if (impactPath != null && !File.Exists(impactPath)) impactPath = null;
@@ -537,7 +539,7 @@ namespace Test.Animation
                                     double u = (t - impactAt) / (1 - impactAt);      // 0..1 over the burst's life
                                     double bs = EaseOutBack(Math.Min(1.0, u / 0.4));
                                     int bw = Math.Max(1, (int)(impactSize * bs));
-                                    PlaceCentred(burst, spot.X, spot.Y, bw, bw);
+                                    PlaceCentred(burst, burstSpot.X, burstSpot.Y, bw, bw);
                                     burst.Opacity = FadeAfter(u, 0.35);
                                     burst.Invalidate();
                                 }
@@ -554,7 +556,7 @@ namespace Test.Animation
 
                             // sit just in front of the attacker, along that direction
                             double dist = def.Distance > 0 ? def.Distance : attackerBox.Width / 2.0 + size / 2.0;
-                            double cx = from.X + ux * dist, cy = from.Y + uy * dist;
+                            double cx = from.X + ux * dist + off.X, cy = from.Y + uy * dist + off.Y;
 
                             // the box is a bit bigger than the picture so the corners aren't cut off when rotated
                             int box = (int)Math.Ceiling(size * Math.Sqrt(2));
@@ -594,14 +596,15 @@ namespace Test.Animation
                             const int SkyDropOutMs = 160;   // fade after landing
 
                             // 1) shoots straight up from the attacker until it is fully past the top of the window
-                            double riseStartY = from.Y, riseEndY = -size;   // centre a whole box above the top edge
+                            double riseStartY = from.Y + off.Y, riseEndY = -size;   // centre a whole box above the top edge
+                            double riseX = from.X + off.X;
                             pb.FlipVertical = true;                          // upside-down mirror on the way up
-                            PlaceCentred(pb, from.X, riseStartY, size, size);
+                            PlaceCentred(pb, riseX, riseStartY, size, size);
                             pb.Visible = true;
                             await TweenAsync(riseMs, t =>
                             {
                                 double e = t * t;                            // ease-in: accelerates upward
-                                PlaceCentred(pb, from.X, riseStartY + (riseEndY - riseStartY) * e, size, size);
+                                PlaceCentred(pb, riseX, riseStartY + (riseEndY - riseStartY) * e, size, size);
                                 pb.Invalidate();
                             });
                             pb.Visible = false;
@@ -622,7 +625,8 @@ namespace Test.Animation
                             dropTopY = Math.Min(dropTopY, to.Y - defenderBox.Height / 2.0);
                             double popIn = Math.Min(0.25, 100.0 / fallMs);  // quick pop-in, then the dive
 
-                            PlaceCentred(drop, to.X, dropTopY, 1, 1);
+                            double dropX = to.X + impactOff.X, landY = to.Y + impactOff.Y;
+                            PlaceCentred(drop, dropX, dropTopY, 1, 1);
                             drop.Visible = true;
                             await TweenAsync(fallMs, t =>
                             {
@@ -630,13 +634,13 @@ namespace Test.Animation
                                 {
                                     double s = EaseOutBack(t / popIn);
                                     int w = Math.Max(1, (int)(dropSize * s));
-                                    PlaceCentred(drop, to.X, dropTopY, w, w);
+                                    PlaceCentred(drop, dropX, dropTopY, w, w);
                                 }
                                 else
                                 {
                                     double u = (t - popIn) / (1 - popIn);
                                     double e = u * u * u;                    // ease-in: slams down
-                                    PlaceCentred(drop, to.X, dropTopY + (to.Y - dropTopY) * e, dropSize, dropSize);
+                                    PlaceCentred(drop, dropX, dropTopY + (landY - dropTopY) * e, dropSize, dropSize);
                                 }
                                 drop.Invalidate();
                             });
@@ -646,7 +650,7 @@ namespace Test.Animation
                             await TweenAsync(SkyDropOutMs, t =>
                             {
                                 int w = Math.Max(1, (int)(dropSize * (1 + 0.25 * t)));
-                                PlaceCentred(drop, to.X, to.Y, w, w);
+                                PlaceCentred(drop, dropX, landY, w, w);
                                 drop.Opacity = (float)(1 - t);
                                 drop.Invalidate();
                             });
@@ -667,13 +671,13 @@ namespace Test.Animation
                             {
                                 shots[i] = i == 0 ? pb : NewBox(path, size);
                                 if (i == direct)
-                                    targets[i] = to;
+                                    targets[i] = new PointF(to.X + off.X, to.Y + off.Y);
                                 else
                                 {
                                     // a random spot around the defender, not too close to the centre so it reads as a miss
                                     double a = AnimRng.NextDouble() * Math.PI * 2;
                                     double r = spread * (0.45 + 0.55 * AnimRng.NextDouble());
-                                    targets[i] = new PointF((float)(to.X + Math.Cos(a) * r), (float)(to.Y + Math.Sin(a) * r));
+                                    targets[i] = new PointF((float)(to.X + off.X + Math.Cos(a) * r), (float)(to.Y + off.Y + Math.Sin(a) * r));
                                 }
                             }
 
@@ -691,8 +695,8 @@ namespace Test.Animation
                                     {
                                         // flying from the attacker to its spot
                                         double k = lt / ms;
-                                        PlaceCentred(b, from.X + (targets[i].X - from.X) * k,
-                                                        from.Y + (targets[i].Y - from.Y) * k, size, size);
+                                        PlaceCentred(b, from.X + off.X + (targets[i].X - from.X - off.X) * k,
+                                                        from.Y + off.Y + (targets[i].Y - from.Y - off.Y) * k, size, size);
                                         b.Visible = true;
                                     }
                                     else if (lt < ms + BarrageFadeMs)
@@ -718,19 +722,19 @@ namespace Test.Animation
                         }
 
                     case MoveAnimKind.Straight:
-                        PlaceCentred(pb, from.X, from.Y, size, size);
+                        PlaceCentred(pb, from.X + off.X, from.Y + off.Y, size, size);
                         pb.Visible = true;
                         await TweenAsync(ms, t =>
-                            PlaceCentred(pb, from.X + (to.X - from.X) * t, from.Y + (to.Y - from.Y) * t, size, size));
+                            PlaceCentred(pb, from.X + off.X + (to.X - from.X) * t, from.Y + off.Y + (to.Y - from.Y) * t, size, size));
                         Impact();   // arrived
                         break;
 
                     case MoveAnimKind.Arc:
-                        PlaceCentred(pb, from.X, from.Y, size, size);
+                        PlaceCentred(pb, from.X + off.X, from.Y + off.Y, size, size);
                         pb.Visible = true;
                         await TweenAsync(ms, t =>
-                            PlaceCentred(pb, from.X + (to.X - from.X) * t,
-                                         from.Y + (to.Y - from.Y) * t - 4 * def.ArcHeight * t * (1 - t),
+                            PlaceCentred(pb, from.X + off.X + (to.X - from.X) * t,
+                                         from.Y + off.Y + (to.Y - from.Y) * t - 4 * def.ArcHeight * t * (1 - t),
                                          size, size));
                         Impact();   // arrived
                         break;

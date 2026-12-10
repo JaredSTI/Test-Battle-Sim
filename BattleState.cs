@@ -164,6 +164,7 @@ namespace Test
         public string Text { get; set; } = "";     // dialogue line to show
         public string Weather { get; set; } = "";  // the new weather for a Weather event: "Rain", "Sun", "Sandstorm" or "Hail"
         public string Move { get; set; } = "";     // name of the move being used (MoveUsed): picks its move animation
+        public string Source { get; set; } = "";   // Damage only: what caused it when it was not a move ("Poison"), picks its own hit animation
         public MonView Mon { get; set; } = new();  // that Pokémon right after the event (sprite id, name, HP, moves)
     }
 
@@ -178,7 +179,25 @@ namespace Test
         public string Battlefield { get; set; } = "";  // background file name from Sprites\battlefield, picked by the host so both windows match
         public bool HostMustSwitch { get; set; }    // the host's Pokémon fainted: only they act now, and only by choosing a replacement
         public bool ClientMustSwitch { get; set; }  // same for the client
+        public List<PartySlot> HostParty { get; set; } = new();
+        public List<PartySlot> ClientParty { get; set; } = new();
         public List<BattleEvent> Events { get; set; } = new();   // what to animate, in order, before showing the final state
+    }
+
+    public class PartySlot
+    {
+        public string Name { get; set; } = "";
+        public bool Fainted { get; set; }
+        public bool Active { get; set; }
+
+        public static List<PartySlot> From(PlyerClient c) =>
+            (c.currentTeam?.party ?? Array.Empty<Pkmon>())
+                .Select(m => new PartySlot
+                {
+                    Name = m?.Name ?? "",
+                    Fainted = m == null || m.IsFainted,
+                    Active = m != null && m == c.currentMon
+                }).ToList();
     }
 
     // A player's choice for the turn. The client sends this to the host (ACTION|json).

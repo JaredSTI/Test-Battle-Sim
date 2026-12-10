@@ -352,6 +352,8 @@ namespace Test.Windows
                 Battlefield = battlefield ?? "",
                 HostMustSwitch = replaceHost,
                 ClientMustSwitch = replaceClient,
+                HostParty = PartySlot.From(player),
+                ClientParty = PartySlot.From(other),
                 Events = events,
             };
             await Session.BroadcastAsync("STATE|" + JsonSerializer.Serialize(state, Wire.Opts));   // the client starts animating
@@ -447,7 +449,7 @@ namespace Test.Windows
                     case BattleEventType.Damage:
                         Log(ev.Text);                      // empty for move damage; weather damage has a line
                         SetHp(own ? hpPlayer : hpEnemy, own ? lblPlayerHp : lblEnemyHP, ev.Mon);
-                        await Animations.ImpactAsync(box, ev.Heavy);
+                        await Animations.DamageAsync(box, ev.Heavy, ev.Source);
                         break;
 
                     case BattleEventType.StatChange:        // stat boost / drop: dialogue + fading icon(s) beside the Pokémon

@@ -276,6 +276,9 @@ namespace Test.Animation
 
         public static async Task AbilityPopupAsync(Control template, string text, bool own)
         {
+            string p = Path.Combine(AppContext.BaseDirectory, "Audio", "Effects", "ability.mp3");
+            try { BgPlayer.playAudio(p); }
+            catch (Exception) { }
             var parent = template.Parent;
             if (parent == null || template.Width <= 0 || template.Height <= 0) return;
 
@@ -300,7 +303,7 @@ namespace Test.Animation
                 using var format = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
                 g.FillPath(fill, path);
                 g.DrawPath(edge, path);
-                g.DrawString(text, font, Brushes.White, new RectangleF(0, 0, card.Width, card.Height), format);
+                g.DrawString(text, font, Brushes.Black, new RectangleF(0, 0, card.Width, card.Height), format);
             }
 
             Point home = template.Location;
@@ -324,7 +327,7 @@ namespace Test.Animation
                     box.Left = from + (int)((home.X - from) * e);
                     box.Opacity = (float)t;
                 });
-                await TweenAsync(900, _ => box.Invalidate());           
+                await TweenAsync(900, _ => box.Invalidate());
                 await TweenAsync(250, t => box.Opacity = (float)(1 - t));
             }
             finally
@@ -375,6 +378,12 @@ namespace Test.Animation
             BgPlayer.playAudio(Path.Combine(AppContext.BaseDirectory, "Audio", "Impact",
                                             heavy ? "heavyhit.wav" : "normalhit.wav"));
             return ShakeAsync(box, heavy ? 12 : 5, heavy ? 500 : 250);
+        }
+
+        public static async Task DamageAsync(Control box, bool heavy, string source)
+        {
+            if (string.IsNullOrEmpty(source) || !await PlayMoveAsync($"Status:{source}Hit", box, box))
+                await ImpactAsync(box, heavy);
         }
 
         // ---- Stat change icon ----
@@ -495,7 +504,7 @@ namespace Test.Animation
             box.Visible = true;                                // always visible (it holds the sprites); with no weather its Image is just null
         }
 
-        
+
         // The battlefield nested like this so transparent sprites don't draw nigga boxes
 
         static readonly string[] BattlefieldExtensions = { ".png", ".jpg", ".jpeg", ".gif", ".bmp" };
@@ -511,7 +520,7 @@ namespace Test.Animation
             return files.Length == 0 ? null : Path.GetFileName(files[Random.Shared.Next(files.Length)]);
         }
 
-      //ONLY CALL THIS WHEN REFRESH
+        //ONLY CALL THIS WHEN REFRESH
         public static void SetBattlefield(PictureBox bg, PictureBox weather, string? fileName)
         {
             NestBattlefield(bg, weather);

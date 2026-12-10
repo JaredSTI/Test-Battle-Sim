@@ -100,7 +100,7 @@ namespace Test
             return list;
         }
 
-        private static void Emit(BattleEventType type, PlyerClient who, int amount = 0, string text = "", bool heavy = false, string weather = "", string move = "")
+        private static void Emit(BattleEventType type, PlyerClient who, int amount = 0, string text = "", bool heavy = false, string weather = "", string move = "", string source = "")
         {
             pendingEvents.Add(new BattleEvent
             {
@@ -111,6 +111,7 @@ namespace Test
                 Text = text,
                 Weather = weather,
                 Move = move,
+                Source = source,
                 Mon = who.currentMon != null ? MonView.From(who.currentMon) : new MonView(),
             });
         }
@@ -498,14 +499,14 @@ namespace Test
         static bool HasType(Pkmon m, string t) =>
             string.Equals(m.Type1, t, StringComparison.OrdinalIgnoreCase) || string.Equals(m.Type2, t, StringComparison.OrdinalIgnoreCase);
 
-        static void Hurt(PlyerClient c, int amount, string text) =>
-            Apply(c, -Math.Max(1, amount), text);
+        static void Hurt(PlyerClient c, int amount, string text, string source = "") =>
+            Apply(c, -Math.Max(1, amount), text, source);
 
-        static void Apply(PlyerClient c, int delta, string text)
+        static void Apply(PlyerClient c, int delta, string text, string source = "")
         {
             var m = c.currentMon;
             m.CurrentHP = Math.Clamp(m.CurrentHP + delta, 0, m.MaxHP);
-            if (delta < 0) Emit(BattleEventType.Damage, c, -delta, text: text);
+            if (delta < 0) Emit(BattleEventType.Damage, c, -delta, text: text, source: source);
             else Say(c, text);
         }
 
@@ -739,7 +740,7 @@ namespace Test
                     hp = Math.Max(1, m.MaxHP / 8);
                 }
                 Emit(BattleEventType.Poison, c, text: $"{m.Name} is hurt by poison!");   // poison and Toxic
-                Hurt(c, hp, "");
+                Hurt(c, hp, "", source: "Poison");
             }
 
         }
@@ -951,7 +952,10 @@ namespace Test
             else if (ctx.PlusMinusActive) attackStat = attackStat * 3 / 2;
             if (Has(defender, "Thick Fat") && move.Type is "Fire" or "Ice") attackStat /= 2;
 
-            int power = PinchBoost(attacker, move) ? move.Power * 3 / 2 : move.Power;
+            int basePower = Key(move) is "eruption" or "waterspout"
+                ? Math.Max(1, move.Power * attacker.CurrentHP / Math.Max(1, attacker.MaxHP))
+                : move.Power;
+            int power = PinchBoost(attacker, move) ? basePower * 3 / 2 : basePower;
 
             // Explosion / Selfdestruct halve Defense in Gen III
             if (ctx.IsSelfDestructLike) defenseStat = Math.Max(1, defenseStat / 2);

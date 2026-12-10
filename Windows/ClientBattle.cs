@@ -19,6 +19,7 @@ namespace Test.Windows
     {
         private readonly NetworkSession session;
         PlyerClient player = new PlyerClient();
+        List<PartySlot> myParty = new();
         public ClientBattle(NetworkSession session, bool isHost, int id)
         {
 
@@ -220,7 +221,7 @@ namespace Test.Windows
                     case BattleEventType.Damage:
                         Log(ev.Text);                      // empty for move damage; weather damage has a line
                         SetHp(own ? hpPlayer : hpEnemy, own ? lblPlayerHp : lblEnemyHP, ev.Mon);
-                        await Animations.ImpactAsync(box, ev.Heavy);
+                        await Animations.DamageAsync(box, ev.Heavy, ev.Source);
                         break;
 
                     case BattleEventType.StatChange:        // stat boost / drop: dialogue + fading icon(s) beside the Pokémon
@@ -260,6 +261,14 @@ namespace Test.Windows
             }
         }
 
+        void SyncParty(List<PartySlot> party)
+        {
+            myParty = party;
+            int active = party.FindIndex(p => p.Active);
+            var team = player.currentTeam?.party;
+            if (team != null && active >= 0 && active < team.Length) player.currentMon = team[active];
+        }
+
         // Plays the turn's events then snaps to the final state Both windows call this as host bool is only for the host stupid niga
         async Task ShowState(BattleState st, bool asHost)
         {
@@ -267,6 +276,7 @@ namespace Test.Windows
             try
             {
                 await PlayEvents(st.Events, asHost);
+                SyncParty(asHost ? st.HostParty : st.ClientParty);
                 Animations.SetWeather(weatherBox, st.Weather);   // final state wins, in case an event was missed
                 if (st.Battlefield.Length > 0) Animations.SetBattlefield(bgBattlefield, weatherBox, st.Battlefield);
                 ApplyView(asHost ? st.Host : st.Client, asHost ? st.Client : st.Host);
@@ -310,12 +320,11 @@ namespace Test.Windows
             btnSwap.Click += (_, _) =>
             {
                 var menu = new ContextMenuStrip();
-                var party = player.currentTeam?.party ?? Array.Empty<Pkmon>();
-                for (int i = 0; i < party.Length; i++)
+                for (int i = 0; i < myParty.Count; i++)
                 {
-                    if (party[i] == null || party[i].IsFainted || party[i] == player.currentMon) continue;
+                    if (myParty[i].Fainted || myParty[i].Active) continue;
                     int slot = i;
-                    menu.Items.Add(party[i].Name, null, (_, _) => act(ActionType.Switch, slot));
+                    menu.Items.Add(myParty[i].Name, null, (_, _) => act(ActionType.Switch, slot));
                 }
                 menu.Show(btnSwap, new Point(0, btnSwap.Height));
             };
