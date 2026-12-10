@@ -10,14 +10,14 @@ namespace Test.Sqlclientbattlerecord
         static string Db => $"Data Source={Path.Combine(AppContext.BaseDirectory, "battlerecords.db")}";
 
         // vreate table if none yet
-        public static void EnsureCreated() => Run(Db, @"CREATE TABLE IF NOT EXISTS BattleRecords (
-            BattleId     INTEGER PRIMARY KEY AUTOINCREMENT,
-            HostPlayer   TEXT NOT NULL,
-            ClientPlayer TEXT NOT NULL,
-            Winner       TEXT NOT NULL,
-            Loser        TEXT NOT NULL,
-            FinalScore   TEXT NOT NULL,
-            BattleDate   TEXT NOT NULL);");
+        public static void EnsureCreated() => Run(Db, @"CREATE TABLE IF NOT EXISTS Characters (
+                CharacterID INTEGER PRIMARY KEY AUTOINCREMENT,
+                CharacterName TEXT NOT NULL,
+                Source TEXT,
+                Rarity TEXT,
+                PullWeight INTEGER NOT NULL,
+                ImagePath TEXT
+            );");
 
         public static DataTable GetAll()
         {

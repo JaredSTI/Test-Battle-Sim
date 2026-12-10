@@ -42,11 +42,13 @@
             picEnemySprite = new Test.Animation.SeeThroughPictureBox();
             panelEnemy = new GradientPanel();
             picEnemyType2 = new PixelPictureBox();
+            picEnemyType = new PixelPictureBox();
             lblEnemyHP = new Label();
             hpEnemy = new ProgressBar();
             lblEnemyName = new Label();
             panelPlayer = new GradientPanel();
             picOwnType = new PixelPictureBox();
+            picOwnType2 = new PixelPictureBox();
             lblPlayerHp = new Label();
             hpPlayer = new ProgressBar();
             lblPlayerName = new Label();
@@ -54,8 +56,10 @@
             bgBattlefield = new PictureBox();
             enemyStatChange = new PictureBox();
             ownStatChange = new PictureBox();
-            picOwnType2 = new PixelPictureBox();
-            picEnemyType = new PixelPictureBox();
+            ownActiveAbility = new GradientPanel();
+            label2 = new Label();
+            enemyActiveAbility = new GradientPanel();
+            label3 = new Label();
             panel1.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)weatherBox).BeginInit();
             ((System.ComponentModel.ISupportInitialize)ownBallSprite).BeginInit();
@@ -63,14 +67,16 @@
             ((System.ComponentModel.ISupportInitialize)picEnemySprite).BeginInit();
             panelEnemy.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)picEnemyType2).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)picEnemyType).BeginInit();
             panelPlayer.SuspendLayout();
             ((System.ComponentModel.ISupportInitialize)picOwnType).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)picOwnType2).BeginInit();
             ((System.ComponentModel.ISupportInitialize)picOwnSprite).BeginInit();
             ((System.ComponentModel.ISupportInitialize)bgBattlefield).BeginInit();
             ((System.ComponentModel.ISupportInitialize)enemyStatChange).BeginInit();
             ((System.ComponentModel.ISupportInitialize)ownStatChange).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)picOwnType2).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)picEnemyType).BeginInit();
+            ownActiveAbility.SuspendLayout();
+            enemyActiveAbility.SuspendLayout();
             SuspendLayout();
             // 
             // panel1
@@ -169,6 +175,7 @@
             // 
             // ownBallSprite
             // 
+            ownBallSprite.BackColor = Color.Transparent;
             ownBallSprite.Location = new Point(26, 196);
             ownBallSprite.Name = "ownBallSprite";
             ownBallSprite.Size = new Size(24, 25);
@@ -177,6 +184,7 @@
             // 
             // enemyBallSprite
             // 
+            enemyBallSprite.BackColor = Color.Transparent;
             enemyBallSprite.Location = new Point(832, 28);
             enemyBallSprite.Name = "enemyBallSprite";
             enemyBallSprite.Size = new Size(24, 25);
@@ -185,6 +193,7 @@
             // 
             // picEnemySprite
             // 
+            picEnemySprite.BackColor = Color.Transparent;
             picEnemySprite.Location = new Point(598, 55);
             picEnemySprite.Name = "picEnemySprite";
             picEnemySprite.Size = new Size(193, 153);
@@ -215,6 +224,15 @@
             picEnemyType2.Size = new Size(34, 15);
             picEnemyType2.TabIndex = 3;
             picEnemyType2.TabStop = false;
+            // 
+            // picEnemyType
+            // 
+            picEnemyType.Image = Properties.Resources.Dark;
+            picEnemyType.Location = new Point(261, 16);
+            picEnemyType.Name = "picEnemyType";
+            picEnemyType.Size = new Size(34, 15);
+            picEnemyType.TabIndex = 4;
+            picEnemyType.TabStop = false;
             // 
             // lblEnemyHP
             // 
@@ -269,6 +287,15 @@
             picOwnType.TabIndex = 3;
             picOwnType.TabStop = false;
             // 
+            // picOwnType2
+            // 
+            picOwnType2.Image = Properties.Resources.Fire;
+            picOwnType2.Location = new Point(301, 16);
+            picOwnType2.Name = "picOwnType2";
+            picOwnType2.Size = new Size(34, 15);
+            picOwnType2.TabIndex = 4;
+            picOwnType2.TabStop = false;
+            // 
             // lblPlayerHp
             // 
             lblPlayerHp.AutoSize = true;
@@ -300,6 +327,7 @@
             // 
             // picOwnSprite
             // 
+            picOwnSprite.BackColor = Color.Transparent;
             picOwnSprite.Location = new Point(121, 196);
             picOwnSprite.Name = "picOwnSprite";
             picOwnSprite.Size = new Size(193, 153);
@@ -331,23 +359,50 @@
             ownStatChange.TabIndex = 10;
             ownStatChange.TabStop = false;
             // 
-            // picOwnType2
+            // ownActiveAbility
             // 
-            picOwnType2.Image = Properties.Resources.Fire;
-            picOwnType2.Location = new Point(301, 16);
-            picOwnType2.Name = "picOwnType2";
-            picOwnType2.Size = new Size(34, 15);
-            picOwnType2.TabIndex = 4;
-            picOwnType2.TabStop = false;
+            ownActiveAbility.BackColor = Color.FromArgb(255, 249, 245);
+            ownActiveAbility.ColorBottom = Color.Empty;
+            ownActiveAbility.ColorTop = Color.Empty;
+            ownActiveAbility.Controls.Add(label2);
+            ownActiveAbility.CornerRadius = 15;
+            ownActiveAbility.Location = new Point(0, 115);
+            ownActiveAbility.Name = "ownActiveAbility";
+            ownActiveAbility.Size = new Size(353, 80);
+            ownActiveAbility.TabIndex = 15;
             // 
-            // picEnemyType
+            // label2
             // 
-            picEnemyType.Image = Properties.Resources.Dark;
-            picEnemyType.Location = new Point(261, 16);
-            picEnemyType.Name = "picEnemyType";
-            picEnemyType.Size = new Size(34, 15);
-            picEnemyType.TabIndex = 4;
-            picEnemyType.TabStop = false;
+            label2.AutoSize = true;
+            label2.Font = new Font("Segoe UI", 12F, FontStyle.Bold, GraphicsUnit.Point, 0);
+            label2.Location = new Point(121, 31);
+            label2.Name = "label2";
+            label2.Size = new Size(109, 21);
+            label2.TabIndex = 1;
+            label2.Text = "ActiveAbility";
+            // 
+            // enemyActiveAbility
+            // 
+            enemyActiveAbility.BackColor = Color.FromArgb(255, 249, 245);
+            enemyActiveAbility.ColorBottom = Color.Empty;
+            enemyActiveAbility.ColorTop = Color.Empty;
+            enemyActiveAbility.Controls.Add(label3);
+            enemyActiveAbility.CornerRadius = 15;
+            enemyActiveAbility.ForeColor = SystemColors.ControlText;
+            enemyActiveAbility.Location = new Point(546, 173);
+            enemyActiveAbility.Name = "enemyActiveAbility";
+            enemyActiveAbility.Size = new Size(353, 80);
+            enemyActiveAbility.TabIndex = 16;
+            // 
+            // label3
+            // 
+            label3.AutoSize = true;
+            label3.Font = new Font("Segoe UI", 12F, FontStyle.Bold, GraphicsUnit.Point, 0);
+            label3.Location = new Point(121, 31);
+            label3.Name = "label3";
+            label3.Size = new Size(109, 21);
+            label3.TabIndex = 1;
+            label3.Text = "ActiveAbility";
             // 
             // ClientBattle
             // 
@@ -357,6 +412,8 @@
             ClientSize = new Size(900, 679);
             Controls.Add(ownStatChange);
             Controls.Add(enemyStatChange);
+            Controls.Add(enemyActiveAbility);
+            Controls.Add(ownActiveAbility);
             Controls.Add(panelEnemy);
             Controls.Add(picEnemySprite);
             Controls.Add(enemyBallSprite);
@@ -377,15 +434,19 @@
             panelEnemy.ResumeLayout(false);
             panelEnemy.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)picEnemyType2).EndInit();
+            ((System.ComponentModel.ISupportInitialize)picEnemyType).EndInit();
             panelPlayer.ResumeLayout(false);
             panelPlayer.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)picOwnType).EndInit();
+            ((System.ComponentModel.ISupportInitialize)picOwnType2).EndInit();
             ((System.ComponentModel.ISupportInitialize)picOwnSprite).EndInit();
             ((System.ComponentModel.ISupportInitialize)bgBattlefield).EndInit();
             ((System.ComponentModel.ISupportInitialize)enemyStatChange).EndInit();
             ((System.ComponentModel.ISupportInitialize)ownStatChange).EndInit();
-            ((System.ComponentModel.ISupportInitialize)picOwnType2).EndInit();
-            ((System.ComponentModel.ISupportInitialize)picEnemyType).EndInit();
+            ownActiveAbility.ResumeLayout(false);
+            ownActiveAbility.PerformLayout();
+            enemyActiveAbility.ResumeLayout(false);
+            enemyActiveAbility.PerformLayout();
             ResumeLayout(false);
         }
 
@@ -419,5 +480,9 @@
         private PictureBox ownStatChange;
         private PixelPictureBox picOwnType2;
         private PixelPictureBox picEnemyType;
+        private GradientPanel ownActiveAbility;
+        private Label label2;
+        private GradientPanel enemyActiveAbility;
+        private Label label3;
     }
 }

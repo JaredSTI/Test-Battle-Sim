@@ -25,34 +25,37 @@ namespace Test.Windows
             InitializeComponent();
             this.session = session;
             Text = $"{session.LocalName} vs {session.RemoteName}";
-            Animations.SetBattlefield(bgBattlefield, weatherBox, null);   // sets up the layers
+            Animations.SetBattlefield(bgBattlefield, weatherBox, null);   // layers
 
-            // no grey placeholder square
+            // no grey square
             picOwnSprite.BackColor = picEnemySprite.BackColor = Color.Transparent;
             picOwnSprite.Visible = picEnemySprite.Visible = false;
 
-            // the balls are only visible while they fly (Animations.SwitchInAsync shows and hides them)
+            // balls invisivble except when anim playingh
             ownBallSprite.BackColor = enemyBallSprite.BackColor = Color.Transparent;
             ownBallSprite.Visible = enemyBallSprite.Visible = false;
 
+            // the ability boxes are only templates for the popup (position, colour, font)
+            ownActiveAbility.Visible = enemyActiveAbility.Visible = false;
+
             teamLoad();
             WireActionButtons(SendAction);
-            SetActionsEnabled(false);          // locked until the host sends the first STATE
+            SetActionsEnabled(false);          // locked until the host sends STATE
             session.OnMessageReceived += Session_OnMessageReceived;
             FormClosed += (_, _) => session.OnMessageReceived -= Session_OnMessageReceived;
 
             Log($"Connected to {session.RemoteName}. Waiting for the host to start the battle...");
-            SendTeam();                        // the host needs our team to run the battle
+            SendTeam();                        // the host won't start without client sent team
         }
 
         private void Session_OnMessageReceived(string message)
         {
-            // Messages arrive on a background thread; marshal to the UI thread before touching controls.
+            // Messages on background
             if (IsDisposed) return;
             if (InvokeRequired) { BeginInvoke(() => Session_OnMessageReceived(message)); return; }
             message = message.TrimStart('\uFEFF');
 
-            // Full battle state from the host (HP, names, levels...). On the client, "mine" is the Client half.
+            // Full battle state from host
             if (message.StartsWith("STATE|", StringComparison.Ordinal))
             {
                 BattleState? st;
@@ -60,11 +63,11 @@ namespace Test.Windows
                 catch (JsonException ex) { Log("Couldn't read the host's state: " + ex.Message); return; }
                 if (st == null) return;
 
-                Fire(ShowState(st, asHost: false));   // plays the engine's events, then shows the final state
+                Fire(ShowState(st, asHost: false));   // plays the engine queed events DO NOT TOUCH STATE
                 return;
             }
 
-            // The host asks for our team (e.g. it opened its window after we sent ours)
+            // team ask
             if (message.StartsWith("SYNC|", StringComparison.Ordinal))
             {
                 SendTeam();
@@ -100,7 +103,7 @@ namespace Test.Windows
             await session.BroadcastAsync(message);
         }
 
-        // Sends our saved team to the host. 
+        // Sends saved team to host //ADD LEGAL CHECKS HERE LATER
         private async void SendTeam()
         {
             var sets = TeamLoader.ReadSavedSets();
@@ -108,7 +111,7 @@ namespace Test.Windows
             await session.BroadcastAsync("TEAM|" + JsonSerializer.Serialize(sets, Wire.Opts));
         }
 
-        // Sends our choice for the turn; the host checks it and runs the turn once both players have chosen.
+        // Sends client choice to host. The host will send back a STATE with the result of the turn.
         private async void SendAction(ActionType type, int slot)
         {
             SetActionsEnabled(false);          // locked in until the host's next STATE arrives
@@ -141,7 +144,7 @@ namespace Test.Windows
             (own ? lblPlayerName : lblEnemyName).Text = $"{m.Name}  Lv{m.Level}";
             if (own) MonView.ShowTypes(picOwnType, picOwnType2, m.Type1, m.Type2);
             else MonView.ShowTypes(picEnemyType, picEnemyType2, m.Type1, m.Type2);
-            SetHp(own ? hpPlayer : hpEnemy, own ? lblPlayerHp : lblEnemyHP, m);   // for real-game style, show the enemy as a percent only
+            SetHp(own ? hpPlayer : hpEnemy, own ? lblPlayerHp : lblEnemyHP, m);   //CONVERT TO PERCENT REMEMBER
         }
 
         static void SetHp(ProgressBar bar, Label lbl, MonView m)
@@ -155,7 +158,7 @@ namespace Test.Windows
             else bar.ForeColor = Color.Green;
         }
 
-        // the move buttons always show what the host thinks our moves are, so slot numbers can't drift apart
+        // host sends our data, like moves, so can't cheat from client why the fuck do we need this
         void SetMoveButtons(MonView mon)
         {
             var mb = MoveButtons;
@@ -168,7 +171,7 @@ namespace Test.Windows
             }
         }
 
-        // Snapsto the final state of a turn
+        // Snaps to the final state of a turn
         void ApplyView(MonView own, MonView enemy)
         {
             ShowSide(true, own);
@@ -177,7 +180,7 @@ namespace Test.Windows
             SetActionsEnabled(true);
         }
 
-        // Plays ENGINE, in order. No animate function.
+        // Plays ENGINE events
         async Task PlayEvents(List<BattleEvent> events, bool asHost)
         {
             foreach (var ev in events)
@@ -187,6 +190,10 @@ namespace Test.Windows
 
                 switch (ev.Type)
                 {
+                    case BattleEventType.Ability:           // ability box
+                        await Animations.AbilityPopupAsync(own ? ownActiveAbility : enemyActiveAbility, ev.Text, own);
+                        break;
+
                     case BattleEventType.SwitchOut:
                         Log(ev.Text);
                         await Animations.SwitchOutAsync(box, own ? ownBallSprite : enemyBallSprite);
@@ -202,7 +209,7 @@ namespace Test.Windows
                     case BattleEventType.MoveUsed:
                         Log(ev.Text);
                         await Task.Delay(300);
-                        // move animation from attacker to defender (nothing plays if the move has no animation registered yet)
+                        // move animation from attacker to defender look at animations class
                         var target = own ? picEnemySprite : picOwnSprite;
                         // on a miss: veer left of our own sprite, right of the opponent's
                         if (!(ev.Missed ? await Animations.PlayMissAsync(ev.Move, box, target, targetIsOwn: !own)
@@ -253,7 +260,7 @@ namespace Test.Windows
             }
         }
 
-        // Plays the turn's events, then snaps to the final state. Both windows call this (asHost tells which one we are).
+        // Plays the turn's events then snaps to the final state Both windows call this as host bool is only for the host stupid niga
         async Task ShowState(BattleState st, bool asHost)
         {
             await animLock.WaitAsync();
@@ -269,13 +276,13 @@ namespace Test.Windows
                 {
                     bool mustSwitch = asHost ? st.HostMustSwitch : st.ClientMustSwitch;
                     bool foeMustSwitch = asHost ? st.ClientMustSwitch : st.HostMustSwitch;
-                    if (mustSwitch)            // our Pokémon fainted: Swap is the only thing we can do
+                    if (mustSwitch)            // FORCE SWITCH CAUSE FAINT
                     {
                         SetActionsEnabled(false);
                         btnSwap.Enabled = true;
                         Log("Choose your next Pokémon!");
                     }
-                    else if (foeMustSwitch)    // theirs fainted: wait for their pick, nobody moves
+                    else if (foeMustSwitch)    // OPP FAINTED WAIT STATE
                     {
                         SetActionsEnabled(false);
                         Log("Waiting for the opponent to choose their next Pokémon...");
@@ -285,7 +292,7 @@ namespace Test.Windows
             finally { animLock.Release(); }
         }
 
-        // ======== Action buttons ========
+        // BUTTONS
         Button? forfeitBtn;
         Button[] MoveButtons => new[] { btnFirstAttack, btnSecondAttack, btnThirdAttack, btnFourthAttack };
 

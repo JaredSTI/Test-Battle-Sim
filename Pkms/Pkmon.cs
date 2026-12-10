@@ -40,6 +40,17 @@ namespace Test.Pkms
         public int ProtectStreak { get; set; }   // Protect / Detect successes in a row
         public List<Move> Moves { get; set; }
 
+        // ---- ability / on-field state (managed by BattleEngine) ----
+        public string BaseAbility { get; set; }   // restored on leaving the field (Trace)
+        public string BaseType1 { get; set; }     // restored on leaving the field (Color Change, Forecast)
+        public string BaseType2 { get; set; }
+        public bool Loafing { get; set; }         // Truant: skips this turn
+        public bool Flinched { get; set; }
+        public bool MovedThisTurn { get; set; }
+        public bool JustSwitched { get; set; }    // switched in during this turn
+        public bool Attracted { get; set; }       // Cute Charm
+        public string AnnouncedWeather { get; set; }   // stops Swift Swim etc. popping up twice
+
         public bool IsFainted => CurrentHP <= 0;
 
         public Pkmon(string name, int hp, int atk, int def, int spd, List<Move> moves)

@@ -22,12 +22,13 @@ namespace Test
         public string Weather = "";        // "Rain", "Sun", "" (Sandstorm/Hail don't boost damage)
         public bool FlashFireActive;       // attacker boosted by Flash Fire and move is Fire
         public bool ChargeActive;          // attacker used Charge and move is Electric
+        public bool PlusMinusActive;       // attacker has Plus / Minus and its partner ability is on the field
         public bool IsSelfDestructLike;    // Explosion / Selfdestruct halve target Defense
         public Random Rng = Random.Shared; // pass a seeded RNG for tests
         public int? FixedRoll;             // 85..100 for deterministic tests
     }
 
-    public class BattleEngine
+    public partial class BattleEngine
     {
         // Every connected client, across all lobbies. A battle is 1v1: the first two clients sharing a LobbyId fight each other.
         public List<PlyerClient> Players { get; } = new();
@@ -120,11 +121,17 @@ namespace Test
             pendingEvents.Clear();
             if (p1?.currentMon == null || p2?.currentMon == null) return;
 
-            foreach (var client in SpeedOrder(p1, p2))
+            sides = new[] { p1, p2 };
+            battleField = currentField;
+
+            // both leads are on the field BEFORE any ability acts, so Intimidate / Trace have a target
+            var leads = SpeedOrder(p1, p2).ToList();
+            foreach (var client in leads)
             {
+                EnterField(client.currentMon);
                 Emit(BattleEventType.SwitchIn, client, text: $"{client.currentMon.Name} entered the battle!");
-                AbilityCheck(client, Opponent(client, p1, p2), currentField);   // e.g., Intimidate, Drizzle
             }
+            foreach (var client in leads) AbilityCheck(client, Opponent(client, p1, p2), currentField);
         }
 
         // One round for one lobby; call again after both clients have submitted their next action / forced replacement.
@@ -147,6 +154,11 @@ namespace Test
             if (p2.Type == ActionType.Forfeit) p2.teamFainted = true;
             if (IsBattleOver(p1, p2, out _)) return;
 
+            sides = new[] { p1, p2 };
+            battleField = currentField;
+            foreach (var c in sides)
+                if (c.currentMon != null) c.currentMon.JustSwitched = c.currentMon.MovedThisTurn = c.currentMon.Flinched = false;
+
             // 1. Pre-Turn Phase: switches, faster client first (random on speed tie)
             PlyerClient pursued = null;
             foreach (var client in SpeedOrder(p1, p2).Where(IsSwitchAction))
@@ -167,8 +179,10 @@ namespace Test
 
                 // Gen III: if a client fainted earlier this turn, it gets no move
                 // and a faint on the other side means this move simply never happens.
-                if (attacker == pursued || !CanAct(attacker) || !CanAct(defender)) continue;
+                // JustSwitched here = dragged in by Roar / Whirlwind, so it has no move of its own this turn
+                if (attacker == pursued || !CanAct(attacker) || !CanAct(defender) || attacker.currentMon.JustSwitched) continue;
 
+                attacker.currentMon.MovedThisTurn = true;
                 ExecuteMovePipeline(attacker, defender, currentField);
 
                 UpdateFaintState(p1);
@@ -249,14 +263,13 @@ namespace Test
         private static int GetEffectiveSpeed(PlyerClient client)
         {
             int speed = ApplyStage(client.currentMon?.Speed ?? 0, client.currentMon?.SpeedStage ?? 0);
+            if (client.currentMon != null && WeatherSpeedBoost(client.currentMon)) speed *= 2;   // Swift Swim / Chlorophyll
             if (client.currentMon?.Status == "Paralyze") speed /= 4;   // Gen III: paralysis quarters Speed (halved only from Gen VII)
-            return speed;                          // TODO: speed stages, Choice Scarf-like items, abilities
+            return speed;                          // TODO: Choice Scarf-like items
         }
 
         private static bool IsSelfDestructLike(Move move) =>
-            move.Name != null &&
-            (move.Name.Equals("Explosion", StringComparison.OrdinalIgnoreCase) ||
-             move.Name.Equals("Selfdestruct", StringComparison.OrdinalIgnoreCase));
+            Key(move) is "explosion" or "selfdestruct";   // the database spells it "Self-Destruct"
 
         // ---- Move execution ----
 
@@ -277,6 +290,20 @@ namespace Test
 
             Emit(BattleEventType.MoveUsed, attackerClient, text: $"{attacker.Name} used {move.Name}!", move: move.Name);
 
+            // Damp (either side) stops Explosion / Self-Destruct before anything happens, so the user survives
+            if (IsSelfDestructLike(move) && DampHolder(attackerClient, defenderClient) is { } damp)
+            {
+                ShowAbility(damp);
+                Say(damp, $"{damp.currentMon.Name}'s Damp prevents {attacker.Name} from using {move.Name}!");
+                return;
+            }
+
+            bool targetsFoe = move.Power > 0 || move.hasStatusEffect || move.OppStages.Any(d => d != 0)
+                              || Key(move) is "roar" or "whirlwind" || IsOneHitKO(move);
+
+            // Pressure: a move aimed at it costs one extra PP
+            if (targetsFoe && Has(defender, "Pressure") && move.CurrentPP > 0) move.CurrentPP--;
+
             // Weather moves (Rain Dance, Sunny Day, Sandstorm, Hail): replace the weather, which then lasts until replaced again
             string? moveWeather = WeatherFromMove(move.Name);
             if (moveWeather != null)
@@ -288,12 +315,15 @@ namespace Test
 
             if (UniqueMove(attackerClient, defenderClient, currentField, move)) return;
 
-            bool targetsFoe = move.Power > 0 || move.hasStatusEffect || move.OppStages.Any(d => d != 0);
             if (targetsFoe && defender.Protected) { Say(defenderClient, $"{defender.Name} protected itself!"); return; }
-            if (targetsFoe && !Hits(attackerClient, defender, move))
+            if (targetsFoe && BlockedByAbility(attackerClient, defenderClient, move))
             {
-                var used = pendingEvents.FindLast(e => e.Type == BattleEventType.MoveUsed);
-                if (used != null) used.Missed = true;
+                if (IsSelfDestructLike(move)) attacker.CurrentHP = 0;
+                return;
+            }
+            if (targetsFoe && !Hits(attackerClient, defenderClient, move))
+            {
+                MarkMissed();
                 Say(attackerClient, $"{attacker.Name}'s attack missed!");
                 if (IsSelfDestructLike(move)) attacker.CurrentHP = 0;
                 return;
@@ -313,14 +343,22 @@ namespace Test
             if (move.Power > 0)
             {
                 var rng = attackerClient.Rng ?? Random.Shared;
+                int eff = GetTypeEffectiveness(move.Type, defender.Type1, defender.Type2);
+                bool crit = rng.Next(16) == 0;                      // Gen 3 standard 1/16 crit rate
+                if (crit && eff != 0 && (Has(defender, "Battle Armor") || Has(defender, "Shell Armor")))
+                {
+                    crit = false;
+                    ShowAbility(defenderClient);
+                }
                 var ctx = new DamageContext
                 {
-                    IsCritical = rng.Next(16) == 0,                 // Gen 3 standard 1/16 crit rate
+                    IsCritical = crit,
                     ReflectUp = defenderClient.ReflectUp,           // screens belong to the DEFENDER's side
                     LightScreenUp = defenderClient.LightScreenUp,
                     IsDoubleBattle = false,
                     HitsMultipleTargets = false,
-                    Weather = currentField != null && currentField.isWeather ? currentField.Weather ?? "" : "",
+                    Weather = EffectiveWeather(),
+                    PlusMinusActive = PlusMinusPartner(attacker),
                     FlashFireActive = attackerClient.FlashFireActive,
                     ChargeActive = attackerClient.ChargeActive,
                     IsSelfDestructLike = IsSelfDestructLike(move),
@@ -329,6 +367,7 @@ namespace Test
                 };
 
                 int damage = CalculateDamage(attacker, defender, move, ctx);
+                if (damage > 0) AnnounceDamageAbilities(attackerClient, defenderClient, move, ctx);
                 int hpBefore = defender.CurrentHP;
                 bool subHit = defender.SubstituteHP > 0;
                 if (subHit)
@@ -340,12 +379,11 @@ namespace Test
 
                 // "heavy" = took a quarter of its max HP or more in one hit (picks the big impact animation)
                 int dealt = hpBefore - defender.CurrentHP;
-                bool superEffective = GetTypeEffectiveness(move.Type, defender.Type1, defender.Type2) >= 20;
+                bool superEffective = eff >= 20;
                 if (dealt > 0) Emit(BattleEventType.Damage, defenderClient, dealt, heavy: superEffective || dealt * 2 >= defender.MaxHP);
 
                 // Dialogue line after the hit: nothing at all for normal (1x) effectiveness.
                 // Tenths: 20+ = 2x or more, 1..5 = 0.5x or less, 0 = immune.
-                int eff = GetTypeEffectiveness(move.Type, defender.Type1, defender.Type2);
                 if (eff >= 20) Emit(BattleEventType.Effectiveness, defenderClient, text: "It's super effective!");
                 else if (eff == 0) Emit(BattleEventType.Effectiveness, defenderClient, text: $"It doesn't affect {defender.Name}...");
                 else if (eff <= 5) Emit(BattleEventType.Effectiveness, defenderClient, text: "It's not very effective...");
@@ -356,8 +394,10 @@ namespace Test
                 {
                     if (move.Type == "Fire" && defender.Status == "Freeze") { defender.Status = ""; Say(defenderClient, $"{defender.Name} thawed out!"); }
                     TryStatus(attackerClient, defenderClient, move);
+                    TryFlinch(attackerClient, defenderClient, move);
                 }
-                AfterDamage(attackerClient, move, dealt);
+                if (dealt > 0 && !subHit) OnHitAbilities(attackerClient, defenderClient, move);   // contact, Color Change
+                AfterDamage(attackerClient, defenderClient, move, dealt);
             }
 
             // Explosion / Selfdestruct: the user faints even if the target was immune
@@ -403,20 +443,21 @@ namespace Test
             if (own.Any(d => d != 0))
             {
                 int chance = !damaging ? 100 : own.Any(d => d > 0) ? 10 : 100;
-                if (rng.Next(100) < chance) ApplyStages(attackerClient, own);
+                if (rng.Next(100) < chance * SereneGrace(attackerClient)) ApplyStages(attackerClient, own);
             }
 
             var opp = move.OppStages;
-            if (hit && opp.Any(d => d != 0))
+            // Shield Dust blocks the side effects of damaging moves
+            if (hit && opp.Any(d => d != 0) && !(damaging && Has(defenderClient.currentMon, "Shield Dust")))
             {
                 int chance = !damaging ? 100
                     : StageChanceOverride.TryGetValue(move.Name ?? "", out int c) ? c
                     : move.StatusEffectChance > 0 ? move.StatusEffectChance : 10;
-                if (rng.Next(100) < chance) ApplyStages(defenderClient, opp);
+                if (rng.Next(100) < chance * SereneGrace(attackerClient)) ApplyStages(defenderClient, opp, fromFoe: true);
             }
         }
 
-        private static void ApplyStages(PlyerClient target, int[] deltas)
+        private static void ApplyStages(PlyerClient target, int[] deltas, bool fromFoe = false)
         {
             var mon = target.currentMon;
             if (mon == null || mon.CurrentHP <= 0) return;
@@ -424,6 +465,7 @@ namespace Test
             var upLines = new List<string>();
             var downLines = new List<string>();
             var blocked = new List<string>();
+            if (fromFoe) deltas = BlockStatDrops(target, deltas);   // Clear Body, White Smoke, Hyper Cutter, Keen Eye
 
             for (int i = 0; i < StatTable.Length; i++)
             {
@@ -479,6 +521,7 @@ namespace Test
             var m = c.currentMon;
             if (m.Status == "Sleep")
             {
+                if (Has(m, "Early Bird")) { ShowAbility(c); m.SleepTurns--; }   // sleep wears off twice as fast
                 if (--m.SleepTurns <= 0) { m.Status = ""; Say(c, $"{m.Name} woke up!"); }
                 else { Emit(BattleEventType.Sleep, c, text: $"{m.Name} is fast asleep."); if (Key(move) is not ("snore" or "sleeptalk")) return false; }
             }
@@ -487,6 +530,8 @@ namespace Test
                 if (Rng(c).Next(100) >= 20 && Key(move) is not ("flamewheel" or "sacredfire")) { Emit(BattleEventType.Freeze, c, text: $"{m.Name} is frozen solid!"); return false; }
                 m.Status = ""; Say(c, $"{m.Name} thawed out!");
             }
+            if (m.Loafing && Has(m, "Truant")) { ShowAbility(c); Say(c, $"{m.Name} is loafing around!"); return false; }
+            if (m.Flinched) { Say(c, $"{m.Name} flinched!"); return false; }
             if (m.ConfuseTurns > 0)
             {
                 if (--m.ConfuseTurns == 0) Say(c, $"{m.Name} snapped out of confusion!");
@@ -507,16 +552,32 @@ namespace Test
                 Emit(BattleEventType.Paralyze, c, text: $"{m.Name} is paralyzed and can't move!");
                 return false;
             }
+            if (m.Attracted)
+            {
+                Say(c, $"{m.Name} is in love!");
+                if (Rng(c).Next(2) == 0) { Say(c, $"{m.Name} is immobilized by love!"); return false; }
+            }
             return true;
         }
 
         // Accuracy 0 (NULL in the database) = never misses
-        static bool Hits(PlyerClient a, Pkmon target, Move move)
+        static bool Hits(PlyerClient a, PlyerClient d, Move move)
         {
             if (move.Accuracy <= 0) return true;
-            int s = Math.Clamp(a.currentMon.AccuracyStage - target.EvasionStage, -6, 6);
+            var user = a.currentMon;
+            var target = d.currentMon;
+            int s = Math.Clamp(user.AccuracyStage - target.EvasionStage, -6, 6);
             double mult = s >= 0 ? (3.0 + s) / 3 : 3.0 / (3 - s);
-            return Rng(a).Next(100) < (int)(move.Accuracy * mult);
+            if (Has(user, "Compound Eyes")) mult *= 1.3;
+            if (Has(user, "Hustle") && IsPhysical(move.Type)) mult *= 0.8;
+
+            int needed = (int)(move.Accuracy * mult);
+            bool veil = Has(target, "Sand Veil") && EffectiveWeather() == "Sandstorm";
+            int roll = Rng(a).Next(100);
+            if (!veil) return roll < needed;
+            if (roll < needed * 4 / 5) return true;
+            if (roll < needed) ShowAbility(d);   // only pops up when Sand Veil is what caused the miss
+            return false;
         }
 
         static void TryStatus(PlyerClient a, PlyerClient d, Move move)
@@ -525,21 +586,41 @@ namespace Test
             bool pure = move.Power <= 0;
             if (t.IsFainted || t.SubstituteHP > 0) { if (pure && move.hasStatusEffect) Say(a, "But it failed!"); return; }
             if (!move.hasStatusEffect) return;
-            if (!pure && Rng(a).Next(100) >= move.StatusEffectChance) return;
+            if (!pure && (Has(t, "Shield Dust") || Rng(a).Next(100) >= move.StatusEffectChance * SereneGrace(a))) return;
 
-            if (move.isConfuse && t.ConfuseTurns == 0) { t.ConfuseTurns = Rng(a).Next(2, 6); Say(d, $"{t.Name} became confused!"); }
+            if (move.isConfuse && t.ConfuseTurns == 0)
+            {
+                if (Has(t, "Own Tempo")) { ShowAbility(d); Say(d, $"{t.Name}'s Own Tempo prevents confusion!"); }
+                else { t.ConfuseTurns = Rng(a).Next(2, 6); Say(d, $"{t.Name} became confused!"); }
+            }
 
             string s = move.isBurn ? "Burn" : move.isPoison ? "Poison" : move.isParalyze ? "Paralyze" : move.isFreeze ? "Freeze" : move.isSleep ? "Sleep" : "";
             if (s == "") return;
-            bool immune = (s == "Burn" && HasType(t, "Fire")) || (s == "Freeze" && HasType(t, "Ice"))
-                       || (s == "Poison" && (HasType(t, "Poison") || HasType(t, "Steel")))
-                       || (pure && GetTypeEffectiveness(move.Type, t.Type1, t.Type2) == 0 && s == "Paralyze");
-            if (t.Status != "" || t.IsBurned || immune) { if (pure) Say(a, "But it failed!"); return; }
+            if (pure && s == "Paralyze" && GetTypeEffectiveness(move.Type, t.Type1, t.Type2) == 0) { Say(a, "But it failed!"); return; }
+            Inflict(d, s, s == "Poison" && Key(move) is "toxic" or "poisonfang", a, announceFail: pure);
+        }
+
+        // Can this Pokémon be given the status at all (ignoring abilities)?
+        static bool CanTakeStatus(Pkmon t, string s) =>
+            !t.IsFainted && t.Status == "" && !t.IsBurned
+            && !(s == "Burn" && HasType(t, "Fire")) && !(s == "Freeze" && HasType(t, "Ice"))
+            && !(s == "Poison" && (HasType(t, "Poison") || HasType(t, "Steel")));
+
+        // The one place a status is applied: immunity abilities and Synchronize live here.
+        static void Inflict(PlyerClient d, string s, bool bad, PlyerClient source, bool announceFail)
+        {
+            var t = d.currentMon;
+            if (!CanTakeStatus(t, s)) { if (announceFail) Say(source, "But it failed!"); return; }
+            if (AbilityPreventsStatus(t, s))
+            {
+                ShowAbility(d);
+                Say(d, $"{t.Name}'s {t.Ability} prevents {StatusNoun(s)}!");
+                return;
+            }
 
             t.Status = s;
             t.IsBurned = s == "Burn";
-            if (s == "Sleep") t.SleepTurns = Rng(a).Next(2, 6);
-            bool bad = s == "Poison" && Key(move) is "toxic" or "poisonfang";
+            if (s == "Sleep") t.SleepTurns = Rng(source).Next(2, 6);
             t.ToxicCounter = bad ? 1 : 0;
             t.BadlyPoisoned = bad;
             string text = $"{t.Name} " + s switch
@@ -551,6 +632,14 @@ namespace Test
                 _ => "fell asleep!"
             };
             if (Enum.TryParse(s, out BattleEventType ev)) Emit(ev, d, text: text); else Say(d, text);
+
+            // Synchronize passes burn / paralysis / poison back (Toxic comes back as regular poison)
+            if (Has(t, "Synchronize") && s is "Burn" or "Paralyze" or "Poison" && source != d
+                && CanAct(source) && CanTakeStatus(source.currentMon, s))
+            {
+                ShowAbility(d);
+                Inflict(source, s, false, d, announceFail: false);
+            }
         }
 
         // moves that replace the normal pipeline; true = handled
@@ -564,12 +653,14 @@ namespace Test
                 case "recover" or "softboiled" or "milkdrink" or "slackoff" or "moonlight" or "synthesis" or "morningsun":
                     if (full) { Say(a, "But it failed!"); return true; }
                     int heal = m.MaxHP / 2;
-                    if (k is "moonlight" or "synthesis" or "morningsun" && field != null && field.isWeather)
-                        heal = field.Weather == "Sun" ? m.MaxHP * 2 / 3 : m.MaxHP / 4;
+                    string sky = EffectiveWeather();
+                    if (k is "moonlight" or "synthesis" or "morningsun" && sky != "")
+                        heal = sky == "Sun" ? m.MaxHP * 2 / 3 : m.MaxHP / 4;
                     Apply(a, heal, $"{m.Name} regained health!");
                     return true;
                 case "rest":
                     if (full) { Say(a, "But it failed!"); return true; }
+                    if (AbilityPreventsStatus(m, "Sleep")) { ShowAbility(a); Say(a, "But it failed!"); return true; }
                     m.Status = "Sleep"; m.SleepTurns = 3; m.IsBurned = false; m.BadlyPoisoned = false;
                     Apply(a, m.MaxHP, $"{m.Name} slept and became healthy!");
                     return true;
@@ -591,22 +682,36 @@ namespace Test
                     m.Protected = true;
                     Say(a, $"{m.Name} protected itself!");
                     return true;
+                case "roar" or "whirlwind":
+                    DragOut(a, d, field, move);
+                    return true;
+                case "guillotine" or "horndrill" or "fissure" or "sheercold":
+                    OneHitKO(a, d, move);
+                    return true;
             }
             return false;
         }
 
-        static void AfterDamage(PlyerClient a, Move move, int dealt)
+        static void AfterDamage(PlyerClient a, PlyerClient d, Move move, int dealt)
         {
             if (dealt <= 0) return;
             var m = a.currentMon;
             switch (Key(move))
             {
                 case "absorb" or "megadrain" or "gigadrain" or "leechlife" or "drainpunch":
-                    Apply(a, Math.Max(1, dealt / 2), $"{m.Name} drained energy!"); break;
-                case "takedown" or "submission" or "struggle":
+                    if (Has(d.currentMon, "Liquid Ooze")) { ShowAbility(d); Hurt(a, dealt / 2, $"{m.Name} sucked up the liquid ooze!"); }
+                    else Apply(a, Math.Max(1, dealt / 2), $"{m.Name} drained energy!");
+                    break;
+                case "struggle":   // Rock Head does not stop Struggle's recoil
                     Hurt(a, dealt / 4, $"{m.Name} is hit with recoil!"); break;
+                case "takedown" or "submission":
+                    if (Has(m, "Rock Head")) ShowAbility(a);
+                    else Hurt(a, dealt / 4, $"{m.Name} is hit with recoil!");
+                    break;
                 case "doubleedge" or "volttackle" or "bravebird" or "flareblitz":
-                    Hurt(a, dealt / 3, $"{m.Name} is hit with recoil!"); break;
+                    if (Has(m, "Rock Head")) ShowAbility(a);
+                    else Hurt(a, dealt / 3, $"{m.Name} is hit with recoil!");
+                    break;
             }
         }
 
@@ -655,7 +760,13 @@ namespace Test
         private static void ResolveEndOfTurnEffects(PlyerClient p1, PlyerClient p2, Field currentField)
         {
             Weather(p1, p2, currentField);
-            foreach (var c in SpeedOrder(p1, p2)) StatusDamage(c);   // TODO: Leftovers
+            foreach (var c in SpeedOrder(p1, p2))
+            {
+                EndOfTurnHealing(c);     // Rain Dish, Shed Skin
+                StatusDamage(c);         // TODO: Leftovers
+                EndOfTurnBoosts(c);      // Speed Boost, Truant
+            }
+            RefreshForecast();
         }
 
         // ---- Placeholders used by ExecuteTurn ----
@@ -710,6 +821,8 @@ namespace Test
             field.isWeather = true;
             field.Weather = weather;
             Emit(BattleEventType.Weather, source, text: text, weather: weather);
+            foreach (var side in sides) AnnounceWeatherAbility(side);
+            RefreshForecast();
             return true;
         }
 
@@ -717,7 +830,7 @@ namespace Test
         public static void Weather(PlyerClient p1, PlyerClient p2, Field currentField)
         {
             if (currentField == null || !currentField.isWeather) return;
-            string w = currentField.Weather ?? "";
+            string w = EffectiveWeather();   // "" while Cloud Nine / Air Lock is on the field
             if (w != "Sandstorm" && w != "Hail") return;
 
             foreach (var c in SpeedOrder(p1, p2))
@@ -725,7 +838,7 @@ namespace Test
                 if (!CanAct(c)) continue;
                 var mon = c.currentMon;
                 bool immune = w == "Sandstorm"
-                    ? IsType(mon, "Rock") || IsType(mon, "Ground") || IsType(mon, "Steel")
+                    ? IsType(mon, "Rock") || IsType(mon, "Ground") || IsType(mon, "Steel") || Has(mon, "Sand Veil")
                     : IsType(mon, "Ice");
                 if (immune) continue;
 
@@ -740,25 +853,6 @@ namespace Test
 
         private static bool IsType(Pkmon mon, string type) => mon.Type1 == type || mon.Type2 == type;
 
-        // Abilities that act when their Pokémon enters the field (weather now; Intimidate etc. later)
-        public static void AbilityCheck(PlyerClient switchedIn, PlyerClient foe, Field currentField)
-        {
-            var mon = switchedIn?.currentMon;
-            if (mon == null) return;
-
-            string? weather = WeatherFromAbility(mon.Ability);
-            if (weather != null)
-            {
-                string text = mon.Ability switch
-                {
-                    "Drizzle" => $"{mon.Name}'s Drizzle made it rain!",
-                    "Drought" => $"{mon.Name}'s Drought intensified the sun's rays!",
-                    _ => $"{mon.Name}'s Sand Stream whipped up a sandstorm!"
-                };
-                SetWeather(currentField, weather, switchedIn!, text);   // does nothing if that weather is already up
-            }
-        }
-
         /// <summary>Swaps the client's active Pokemon for party slot client.TargetIndex. Returns false if illegal.</summary>
         public static bool switchIn(PlyerClient client)
         {
@@ -771,12 +865,17 @@ namespace Test
 
             // a fainted Pokemon already left the field (its Faint event played), so only recall a live one
             if (client.currentMon != null && !client.currentMon.IsFainted)
+            {
+                NaturalCure(client);
                 Emit(BattleEventType.SwitchOut, client, text: $"{client.currentMon.Name} was withdrawn!");
+            }
 
+            LeaveField(client);
             ResetStages(client.currentMon);
             ClearVolatile(client.currentMon);   // stat stages are lost when a Pokemon leaves the field
             client.currentMon = incoming;
             client.currentMonFainted = false;
+            EnterField(incoming);
             Emit(BattleEventType.SwitchIn, client, text: $"{incoming.Name} was sent out!");
             //client.switchInPosition = new Point(100, 100); // TODO: Set actual position
             return true;
@@ -839,6 +938,21 @@ namespace Test
             int attackStat = ApplyStage(physical ? attacker.Atk : attacker.SpA, atkStage);
             int defenseStat = ApplyStage(physical ? defender.Def : defender.SpD, defStage);
 
+            // abilities that change a stat or the move's power
+            bool statused = !string.IsNullOrEmpty(attacker.Status) || attacker.IsBurned;
+            if (physical)
+            {
+                if (Has(attacker, "Huge Power") || Has(attacker, "Pure Power")) attackStat *= 2;
+                if (Has(attacker, "Hustle")) attackStat = attackStat * 3 / 2;
+                if (Has(attacker, "Guts") && statused) attackStat = attackStat * 3 / 2;
+                if (Has(defender, "Marvel Scale") && (!string.IsNullOrEmpty(defender.Status) || defender.IsBurned))
+                    defenseStat = defenseStat * 3 / 2;
+            }
+            else if (ctx.PlusMinusActive) attackStat = attackStat * 3 / 2;
+            if (Has(defender, "Thick Fat") && move.Type is "Fire" or "Ice") attackStat /= 2;
+
+            int power = PinchBoost(attacker, move) ? move.Power * 3 / 2 : move.Power;
+
             // Explosion / Selfdestruct halve Defense in Gen III
             if (ctx.IsSelfDestructLike) defenseStat = Math.Max(1, defenseStat / 2);
             defenseStat = Math.Max(1, defenseStat);
@@ -846,11 +960,11 @@ namespace Test
             // --- Base damage (each division truncates) ---
             int level = attacker.Level;
             int levelFactor = (2 * level) / 5 + 2;                       // 22 at L50
-            int damage = levelFactor * move.Power * attackStat / defenseStat;
+            int damage = levelFactor * power * attackStat / defenseStat;
             damage /= 50;
 
             // --- Modifiers applied BEFORE the +2 ---
-            if (attacker.IsBurned && physical && attacker.Ability != "Guts")
+            if (attacker.IsBurned && physical && !Has(attacker, "Guts"))
                 damage /= 2;
 
             if (!ctx.IsCritical)   // screens are ignored by crits

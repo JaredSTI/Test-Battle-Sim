@@ -168,8 +168,7 @@ namespace Test.Animation
                 Point inBallParent = ball.Parent.PointToClient(mid);
                 Point end = new(inBallParent.X - ball.Width / 2, inBallParent.Y - ball.Height / 2);
 
-                // spins like it is rolling along its path: clockwise when it flies right, counter-clockwise when it flies left
-                // (so it works for the opponent's ball too, which flies the other way)
+                // spinning accordingg to direction
                 int spinDir = end.X >= start.X ? 1 : -1;
 
                 ball.Visible = true;
@@ -178,7 +177,7 @@ namespace Test.Animation
                 {
                     await TweenAsync(500, t =>
                     {
-                        // x moves in a straight line; y does too, minus a parabola that peaks halfway: that's the arc
+                        //arc type shit
                         ball.Location = new Point(
                             (int)(start.X + (end.X - start.X) * t),
                             (int)(start.Y + (end.Y - start.Y) * t - 4 * arcHeight * t * (1 - t)));
@@ -193,7 +192,7 @@ namespace Test.Animation
                 }
             }
 
-            // ---- pop ----
+            //pmon poopiing
             box.Visible = true;
             Point c = new(home.X + home.Width / 2, home.Y + home.Height / 2);
             try
@@ -209,8 +208,7 @@ namespace Test.Animation
             finally { box.Bounds = home; }
         }
 
-        // The exact reverse of SwitchInAsync: the Pokémon swells a little, shrinks back into the ball,
-        // then the ball flies back along the same arc to where it was thrown from.
+        // The exact reverse of switchin
         public static async Task SwitchOutAsync(Control box, PictureBox ball, int arcHeight = 70)
         {
             if (!box.Visible) return;
@@ -223,7 +221,7 @@ namespace Test.Animation
             Rectangle home = box.Bounds;
             Point c = new(home.X + home.Width / 2, home.Y + home.Height / 2);
 
-            // ---- recall: the pop played backwards (EaseOutBack run from t = 1 down to 0) ----
+            //pop back
             try
             {
                 await TweenAsync(320, t =>
@@ -240,7 +238,7 @@ namespace Test.Animation
                 box.Bounds = home;                   // back at its home spot, ready for the next switch-in
             }
 
-            // ---- ball flight, backwards: from the middle of the sprite box back to where the ball sits ----
+            //ball flying
             if (box.Parent != null && ball.Parent != null)
             {
                 Point start = ball.Location;
@@ -256,11 +254,11 @@ namespace Test.Animation
                 {
                     await TweenAsync(500, t =>
                     {
-                        double u = 1 - t;            // same path as the throw, walked in reverse
+                        double u = 1 - t;            //reverse throw lmao, don't question nigga
                         ball.Location = new Point(
                             (int)(start.X + (end.X - start.X) * u),
                             (int)(start.Y + (end.Y - start.Y) * u - 4 * arcHeight * u * (1 - u)));
-                        SpinBall(ball, ballImg, spinDir * 360.0 * BallSpins * u);   // the throw's spin played backwards
+                        SpinBall(ball, ballImg, spinDir * 360.0 * BallSpins * u);   //throw spin but backwards
                     });
                 }
                 finally
@@ -272,17 +270,83 @@ namespace Test.Animation
             }
         }
 
-        // Sprite drops out of view and is hidden (this was the old switch-out animation).
+        // ---- Ability popup ----
+        // WinForms panels can't fade, so a picture of the box is drawn and shown in a SeeThroughPictureBox.
+        const int AbilitySlide = 60;   //bullshit guess
+
+        public static async Task AbilityPopupAsync(Control template, string text, bool own)
+        {
+            var parent = template.Parent;
+            if (parent == null || template.Width <= 0 || template.Height <= 0) return;
+
+            var font = template.Controls.OfType<Label>().FirstOrDefault()?.Font ?? template.Font;
+            using var card = new Bitmap(template.Width, template.Height);
+            using (var g = Graphics.FromImage(card))
+            {
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
+
+                const int d = 30;   // corner diameter 
+                int w = card.Width - 1, h = card.Height - 1;
+                using var path = new System.Drawing.Drawing2D.GraphicsPath();
+                path.AddArc(0, 0, d, d, 180, 90);
+                path.AddArc(w - d, 0, d, d, 270, 90);
+                path.AddArc(w - d, h - d, d, d, 0, 90);
+                path.AddArc(0, h - d, d, d, 90, 90);
+                path.CloseFigure();
+
+                using var fill = new SolidBrush(template.BackColor);
+                using var edge = new Pen(Color.FromArgb(90, 90, 90), 1.5f);
+                using var format = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+                g.FillPath(fill, path);
+                g.DrawPath(edge, path);
+                g.DrawString(text, font, Brushes.White, new RectangleF(0, 0, card.Width, card.Height), format);
+            }
+
+            Point home = template.Location;
+            int from = home.X + (own ? -AbilitySlide : AbilitySlide);
+            var box = new SeeThroughPictureBox
+            {
+                Enabled = false,
+                Opacity = 0f,
+                EraseTrail = true,
+                SizeMode = PictureBoxSizeMode.Zoom,
+                Image = card,
+                Bounds = new Rectangle(from, home.Y, template.Width, template.Height),
+            };
+            parent.Controls.Add(box);
+            box.BringToFront();
+            try
+            {
+                await TweenAsync(250, t =>   // slide + fade in
+                {
+                    double e = 1 - Math.Pow(1 - t, 3);
+                    box.Left = from + (int)((home.X - from) * e);
+                    box.Opacity = (float)t;
+                });
+                await TweenAsync(900, _ => box.Invalidate());           
+                await TweenAsync(250, t => box.Opacity = (float)(1 - t));
+            }
+            finally
+            {
+                parent.Controls.Remove(box);
+                box.Image = null;
+                box.Dispose();
+                parent.Invalidate(new Rectangle(home.X - AbilitySlide, home.Y, template.Width + 2 * AbilitySlide, template.Height), true);
+            }
+        }
+
+        //dies
         public static async Task FaintAsync(Control box)
         {
             if (!box.Visible) return;
             int home = box.Top;
             await MoveYAsync(box, home, home + SlideDistance, 250);
             box.Visible = false;
-            box.Top = home;                                       // back at its home spot, ready for the next switch-in
+            box.Top = home;                                       // home spot
         }
 
-        // A faded copy of the sprite stands in front of it (toward the opponent) while a substitute is up.
+        // subsitute
         public static void SetSubstitute(PictureBox sprite, bool on, bool own)
         {
             var host = sprite.Parent;
@@ -314,8 +378,6 @@ namespace Test.Animation
         }
 
         // ---- Stat change icon ----
-        // statup.png / statdown.png (Sprites\icons) fade in next to the Pokémon, drift up (boost) or down (drop) and fade out.
-        // 'template' is ownStatChange / enemyStatChange; with count > 1 (several stats changed) extra icons appear side by side.
         public const int StatChangeDurationMs = 1000;   // fade in + drift + fade out, total
         const int StatChangeTravel = 28;                // pixels the icon drifts
 
@@ -386,7 +448,7 @@ namespace Test.Animation
             }
         }
 
-        // A copy of the icon, scaled to w x h and drawn with the given opacity (PictureBox has no opacity of its own).
+        // A copy of icon, scaled to w x h and drawn with the given opacity
         private static Bitmap WithAlpha(Image src, int w, int h, double alpha)
         {
             var bmp = new Bitmap(Math.Max(1, w), Math.Max(1, h));
@@ -402,15 +464,14 @@ namespace Test.Animation
             return bmp;
         }
 
-        // Status animations are registered like moves, as "Status:<name>" (see MoveAnimations.cs).
+        // Status animations
         public static async Task StatusAsync(Control box, string status)
         {
             if (!await PlayMoveAsync("Status:" + status, box, box)) await ShakeAsync(box, 2, 300);
         }
 
-        // Sets the weather picture: Sprites\weather\rain.gif / sandstorm.gif / drought.gif (drought = harsh sun).
-        // weather: "Rain", "Sun", "Sandstorm" ("" or anything else, like Hail, hides the picture).
-        // Safe to call on every state update: the gif only reloads (and restarts) when the weather actually changes.
+        // Sets the weather pice: Sprites\weather\rain.gif / sandstorm.gif / drought.gif (drought = harsh sun).
+        // every state update
         public static void SetWeather(PictureBox box, string? weather)
         {
             string? file = weather switch
@@ -434,11 +495,8 @@ namespace Test.Animation
             box.Visible = true;                                // always visible (it holds the sprites); with no weather its Image is just null
         }
 
-        // ---- Battlefield background ----
-        // The arena is nested like this so transparent sprites draw over the picture behind them (a transparent control
-        // only repaints its PARENT, never its siblings, so siblings would cut holes in each other):
-        //     form -> bgBattlefield (background image) -> weatherBox (weather gif) -> sprites / balls / name panels
-        // Positions are kept (children are shifted by the background's own offset).
+        
+        // The battlefield nested like this so transparent sprites don't draw nigga boxes
 
         static readonly string[] BattlefieldExtensions = { ".png", ".jpg", ".jpeg", ".gif", ".bmp" };
         static string BattlefieldDir => Path.Combine(AppContext.BaseDirectory, "Sprites", "battlefield");
@@ -453,10 +511,7 @@ namespace Test.Animation
             return files.Length == 0 ? null : Path.GetFileName(files[Random.Shared.Next(files.Length)]);
         }
 
-        /// <summary>
-        /// Nests the arena (once) and shows the given background file from Sprites\battlefield.
-        /// Safe to call repeatedly: the image only reloads when the file name changes. null / "" / a missing file = no background.
-        /// </summary>
+      //ONLY CALL THIS WHEN REFRESH
         public static void SetBattlefield(PictureBox bg, PictureBox weather, string? fileName)
         {
             NestBattlefield(bg, weather);
@@ -502,13 +557,12 @@ namespace Test.Animation
 
         //   isOwn = true  -> back sprite  (Sprites\ani-back), for the player's own Pokémon (bottom-left)
         //   isOwn = false -> front sprite (Sprites\ani),      for the opponent's Pokémon (bottom-right)
-        // The same call is used on both the host and the client window.
         public static void LoadSprite(PictureBox box, int pokemonId, bool isOwn)
         {
             string folder = isOwn ? "ani-back" : "ani";
             string path = Path.Combine(AppContext.BaseDirectory, "Sprites", folder, $"{pokemonId}.gif");
 
-            // already showing this exact sprite: don't reload it (that would restart the gif on every state update)
+            // already showing sprite so don't update niga
             if (box.Tag is string shown && shown == path) return;
             box.Tag = path;
 

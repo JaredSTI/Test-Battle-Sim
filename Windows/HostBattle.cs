@@ -51,6 +51,9 @@ namespace Test.Windows
             enemyBallSprite.BackColor = ownBallSprite.BackColor = Color.Transparent;
             enemyBallSprite.Visible = ownBallSprite.Visible = false;
 
+            // the ability boxes are only templates for the popup (position, colour, font)
+            ownActiveAbility.Visible = enemyActiveAbility.Visible = false;
+
             WireActionButtons(OnHostAction);
             EnsureStartButton();
             startRequested = AutoStartWhenReady;
@@ -231,6 +234,10 @@ namespace Test.Windows
                 var party = who.currentTeam?.party;
                 if (party == null || a.Slot < 0 || a.Slot >= party.Length) return false;
                 if (party[a.Slot] == null || party[a.Slot].IsFainted || party[a.Slot] == who.currentMon) return false;
+
+                // Shadow Tag / Arena Trap / Magnet Pull: show why, then let that player choose again
+                var trapper = isHostPlayer ? Opponent : player;
+                if (trapper != null && BattleEngine.CheckTrapped(who, trapper)) { Fire(PushState()); return true; }
             }
             else if (a.Type != ActionType.Forfeit)
             {
@@ -410,6 +417,10 @@ namespace Test.Windows
 
                 switch (ev.Type)
                 {
+                    case BattleEventType.Ability:           // "<name>'s <ability>" slides in on its owner's side
+                        await Animations.AbilityPopupAsync(own ? ownActiveAbility : enemyActiveAbility, ev.Text, own);
+                        break;
+
                     case BattleEventType.SwitchOut:
                         Log(ev.Text);
                         await Animations.SwitchOutAsync(box, own ? ownBallSprite : enemyBallSprite);
