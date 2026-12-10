@@ -317,6 +317,7 @@ namespace Test.Windows
                     : "Battle over: the client wins!";
                 Fire(SaveRecord(winner, opp));
                 BgPlayer.stopBG();
+                
             }
             else RequireReplacements(opp);   // a faint ends the turn: replacement first, then a fresh turn
             await PushState(log);            // updates both windows and unlocks their buttons

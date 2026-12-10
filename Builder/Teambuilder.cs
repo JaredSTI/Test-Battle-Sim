@@ -47,6 +47,7 @@ namespace Test
         ComboBox[] moveBoxes = null!;
         NumericUpDown[] evBoxes = null!;
         NumericUpDown[] ivBoxes = null!;   // created in code, next to the EV boxes
+        ComboBox natureBox = null!;        // created in code (CreateNatureBox)
 
         public TeamBuilder()
         {
@@ -55,6 +56,7 @@ namespace Test
             moveBoxes = new[] { move1Box, move2Box, move3Box, move4Box };
             evBoxes = new[] { evHp, evAtk, evDef, evSpa, evSpd, evSpe };
             CreateIvBoxes();
+            CreateNatureBox();
 
             foreach (var s in team) slotsList.Items.Add(SlotText(s));
             itemBox.Items.AddRange(Items);
@@ -104,6 +106,31 @@ namespace Test
             };
             customise.Click += ivEditBtn_Click;
             evBoxes[0].Parent!.Controls.Add(customise);
+        }
+
+        // Nature dropdown, added in code just above the IV button. Change Location if it overlaps something.
+        void CreateNatureBox()
+        {
+            var parent = evBoxes[0].Parent!;
+            var spot = new Point(evBoxes[0].Right + 208, ivBoxes[5].Bottom - 145);
+
+            natureBox = new ComboBox
+            {
+                DropDownStyle = ComboBoxStyle.DropDownList,
+                Font = evBoxes[0].Font,
+                Width = 170,
+                Location = spot
+            };
+            natureBox.Items.AddRange(Natures.Names.Select(Natures.Describe).ToArray());
+            natureBox.SelectedIndex = 0;
+            natureBox.SelectedIndexChanged += Field_Changed;
+
+            var label = new Label { Text = "Nature", AutoSize = true, Location = new Point(spot.X, spot.Y - 18) };
+
+            parent.Controls.Add(natureBox);
+            parent.Controls.Add(label);
+            natureBox.BringToFront();
+            label.BringToFront();
         }
 
         // Opens the IV customiser (sliders, presets, Hidden Power helper) for the selected slot.
@@ -340,6 +367,7 @@ namespace Test
                     for (int k = 0; k < 6; k++)   // files saved before IVs existed (or missing values) -> 31
                         iv[k] = s.Ivs != null && k < s.Ivs.Length ? Math.Clamp(s.Ivs[k], 0, MaxIv) : MaxIv;
                     s.Ivs = iv;
+                    s.Nature = Natures.Normalize(s.Nature);   // older files have none -> Hardy
                     s.Level = Math.Clamp(s.Level, (int)levelBox.Minimum, (int)levelBox.Maximum);
 
                     team[i] = s;
@@ -445,6 +473,7 @@ namespace Test
                 abilityBox.Text = s.Ability;
             }
             itemBox.Text = s.Item;
+            natureBox.SelectedIndex = Natures.IndexOf(s.Nature);
             for (int i = 0; i < 4; i++) moveBoxes[i].Text = s.Moves[i];
             for (int i = 0; i < 6; i++) evBoxes[i].Value = s.Evs[i];
             for (int i = 0; i < 6; i++) ivBoxes[i].Value = Math.Clamp(s.Ivs[i], 0, MaxIv);
@@ -463,6 +492,7 @@ namespace Test
             s.Level = (int)levelBox.Value;
             s.Ability = abilityBox.Text.Trim();
             s.Item = itemBox.Text.Trim();
+            s.Nature = Natures.Names[Math.Max(0, natureBox.SelectedIndex)];
             for (int i = 0; i < 4; i++) s.Moves[i] = moveBoxes[i].Text.Trim();
             for (int i = 0; i < 6; i++) s.Evs[i] = (int)evBoxes[i].Value;
             for (int i = 0; i < 6; i++) s.Ivs[i] = (int)ivBoxes[i].Value;
@@ -500,6 +530,7 @@ namespace Test
 
                 var evs = Enumerable.Range(0, 6).Where(i => s.Evs[i] > 0).Select(i => $"{s.Evs[i]} {StatNames[i]}").ToList();
                 if (evs.Count > 0) sb.AppendLine("EVs: " + string.Join(" / ", evs));
+                sb.AppendLine($"{s.Nature} Nature");
 
                 var ivs = Enumerable.Range(0, 6).Where(i => s.Ivs[i] != MaxIv).Select(i => $"{s.Ivs[i]} {StatNames[i]}").ToList();
                 if (ivs.Count > 0) sb.AppendLine("IVs: " + string.Join(" / ", ivs));
@@ -523,5 +554,45 @@ namespace Test
         public string[] Moves = { "", "", "", "" };
         public int[] Evs = new int[6];   // HP, Atk, Def, SpA, SpD, Spe
         public int[] Ivs = { 31, 31, 31, 31, 31, 31 };   // same order, 0-31
+        public string Nature = "Hardy";
+    }
+
+    // The 25 natures. Stat indexes match Evs/Ivs: 0 HP, 1 Atk, 2 Def, 3 SpA, 4 SpD, 5 Spe.
+    public static class Natures
+    {
+        // 5x5 grid: the row is the raised stat, the column is the lowered stat
+        public static readonly string[] Names =
+        {
+            "Hardy",  "Lonely", "Brave",   "Adamant", "Naughty",
+            "Bold",   "Docile", "Relaxed", "Impish",  "Lax",
+            "Timid",  "Hasty",  "Serious", "Jolly",   "Naive",
+            "Modest", "Mild",   "Quiet",   "Bashful", "Rash",
+            "Calm",   "Gentle", "Sassy",   "Careful", "Quirky"
+        };
+
+        static readonly int[] GridStats = { 1, 2, 5, 3, 4 };   // Atk, Def, Spe, SpA, SpD
+        static readonly string[] StatLabels = { "HP", "Atk", "Def", "SpA", "SpD", "Spe" };
+
+        // unknown or missing names count as Hardy (neutral)
+        public static int IndexOf(string? name) =>
+            Math.Max(0, Array.FindIndex(Names, n => n.Equals(name?.Trim(), StringComparison.OrdinalIgnoreCase)));
+
+        public static string Normalize(string? name) => Names[IndexOf(name)];
+
+        // 1.1 for the raised stat, 0.9 for the lowered one, otherwise 1
+        public static double Multiplier(string? nature, int stat)
+        {
+            int i = IndexOf(nature);
+            int up = GridStats[i / 5], down = GridStats[i % 5];
+            if (up == down) return 1.0;
+            return stat == up ? 1.1 : stat == down ? 0.9 : 1.0;
+        }
+
+        public static string Describe(string name)
+        {
+            int i = IndexOf(name);
+            int up = GridStats[i / 5], down = GridStats[i % 5];
+            return up == down ? $"{name} (neutral)" : $"{name} (+{StatLabels[up]}, -{StatLabels[down]})";
+        }
     }
 }
