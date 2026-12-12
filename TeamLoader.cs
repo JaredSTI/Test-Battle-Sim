@@ -100,13 +100,16 @@ namespace Test
                 var moves = s.Moves.Where(m => !string.IsNullOrWhiteSpace(m))
                                    .Select(m => makeMove(m.Trim())).ToList();
 
-                built.party[slot++] = new Pkmon(s.Species.Trim(), hp, atk, def, spe, moves)
+                string name = string.IsNullOrWhiteSpace(s.Nickname) ? s.Species.Trim() : s.Nickname.Trim();
+
+                built.party[slot++] = new Pkmon(name, hp, atk, def, spe, moves)
                 {
                     id = b.Id,
                     Level = s.Level,
                     Type1 = b.Type1,
                     Type2 = b.Type2,          // "" when single-typed
                     Ability = s.Ability,
+                    Item = s.Item?.Trim() ?? "",
                     SpA = spa,
                     SpD = spd,
                 };

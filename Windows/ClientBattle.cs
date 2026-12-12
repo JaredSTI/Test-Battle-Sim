@@ -245,6 +245,12 @@ namespace Test.Windows
                         await Task.Delay(500);
                         break;
 
+                    case BattleEventType.Item:
+                        Log(ev.Text);
+                        SetHp(own ? hpPlayer : hpEnemy, own ? lblPlayerHp : lblEnemyHP, ev.Mon);
+                        await Animations.ItemAsync(box, ev.Source, own);
+                        break;
+
                     case BattleEventType.Faint:
                         Log(ev.Text);
                         await Animations.FaintAsync(box);

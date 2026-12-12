@@ -473,6 +473,15 @@ namespace Test.Animation
             return bmp;
         }
 
+        public static async Task ItemAsync(Control box, string anim, bool own)
+        {
+            // Knock Off reuses the miss path so the item flies off to the holder's outer side
+            bool played = anim == "KnockOff"
+                ? await PlayMissAsync("Item:KnockOff", box, box, own)
+                : await PlayMoveAsync("Item:" + anim, box, box);
+            if (!played) await ShakeAsync(box, 2, 300);
+        }
+
         // Status animations
         public static async Task StatusAsync(Control box, string status)
         {

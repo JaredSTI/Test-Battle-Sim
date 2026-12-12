@@ -224,9 +224,10 @@ namespace Test.Windows
                 var mon = who.currentMon;
                 if (mon?.Moves == null || a.Slot < 0 || a.Slot >= mon.Moves.Count) return false;
                 var chosen = mon.Moves[a.Slot];
-                if (mon.Moves.All(m => m.CurrentPP <= 0))
+                var locked = mon.LockedMove;
+                if (locked != null ? locked.CurrentPP <= 0 : mon.Moves.All(m => m.CurrentPP <= 0))
                     who.currentMove = Struggle();             // nothing left: any button uses Struggle
-                else if (chosen.CurrentPP <= 0) return false;
+                else if (chosen.CurrentPP <= 0 || (locked != null && chosen != locked)) return false;
                 else who.currentMove = chosen;
             }
             else if (a.Type == ActionType.Switch)
@@ -471,6 +472,12 @@ namespace Test.Windows
                         Log(ev.Text);
                         SetHp(own ? hpPlayer : hpEnemy, own ? lblPlayerHp : lblEnemyHP, ev.Mon);   // healing
                         await Task.Delay(500);
+                        break;
+
+                    case BattleEventType.Item:
+                        Log(ev.Text);
+                        SetHp(own ? hpPlayer : hpEnemy, own ? lblPlayerHp : lblEnemyHP, ev.Mon);
+                        await Animations.ItemAsync(box, ev.Source, own);
                         break;
 
                     case BattleEventType.Faint:

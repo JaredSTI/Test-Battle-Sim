@@ -27,7 +27,9 @@ namespace Test
         // pokemon.db has no Items table, so this stays a code list. Add more as you like.
         internal static readonly string[] Items =
         {
-            "", "Leftovers", "Choice Band",};
+            "", "Leftovers", "Choice Band", "Lum Berry", "Chesto Berry",
+            "Salac Berry", "Liechi Berry", "Petaya Berry",
+        };
 
         static readonly string[] StatNames = { "HP", "Atk", "Def", "SpA", "SpD", "Spe" };
         const int MaxTotalEv = 510;

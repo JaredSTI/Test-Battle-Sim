@@ -191,6 +191,7 @@ namespace Test
 
                 // Last Pokemon down: the battle ends right now, no end-of-turn effects.
                 if (IsBattleOver(p1, p2, out _)) return;
+                foreach (var c in SpeedOrder(p1, p2)) CheckBerries(c);
             }
 
             // 3. End-of-Turn Phase (Weather, Leftovers, Burn/Poison damage)
@@ -266,7 +267,7 @@ namespace Test
             int speed = ApplyStage(client.currentMon?.Speed ?? 0, client.currentMon?.SpeedStage ?? 0);
             if (client.currentMon != null && WeatherSpeedBoost(client.currentMon)) speed *= 2;   // Swift Swim / Chlorophyll
             if (client.currentMon?.Status == "Paralyze") speed /= 4;   // Gen III: paralysis quarters Speed (halved only from Gen VII)
-            return speed;                          // TODO: Choice Scarf-like items
+            return speed;
         }
 
         private static bool IsSelfDestructLike(Move move) =>
@@ -288,6 +289,7 @@ namespace Test
 
             // PP is only spent when the move is actually used (misses and failures count, lost turns don't)
             if (move.CurrentPP > 0) move.CurrentPP--;
+            if (HasItem(attacker, "Choice Band") && Key(move) != "struggle") attacker.LockedMove = move;
 
             Emit(BattleEventType.MoveUsed, attackerClient, text: $"{attacker.Name} used {move.Name}!", move: move.Name);
 
@@ -300,7 +302,7 @@ namespace Test
             }
 
             bool targetsFoe = move.Power > 0 || move.hasStatusEffect || move.OppStages.Any(d => d != 0)
-                              || Key(move) is "roar" or "whirlwind" || IsOneHitKO(move);
+                              || Key(move) is "roar" or "whirlwind" or "trick" || IsOneHitKO(move);
 
             // Pressure: a move aimed at it costs one extra PP
             if (targetsFoe && Has(defender, "Pressure") && move.CurrentPP > 0) move.CurrentPP--;
@@ -334,6 +336,7 @@ namespace Test
             if (move.Power <= 0)
             {
                 if (defender.SubstituteHP > 0 && targetsFoe) { Say(attackerClient, "But it failed!"); return; }
+                if (Key(move) == "trick") { Trick(attackerClient, defenderClient); return; }
                 ApplyMoveStages(move, attackerClient, defenderClient, hit: true);
                 TryStatus(attackerClient, defenderClient, move);
             }
@@ -397,6 +400,7 @@ namespace Test
                     TryStatus(attackerClient, defenderClient, move);
                     TryFlinch(attackerClient, defenderClient, move);
                 }
+                if (dealt > 0 && !subHit) ItemMoves(attackerClient, defenderClient, move);
                 if (dealt > 0 && !subHit) OnHitAbilities(attackerClient, defenderClient, move);   // contact, Color Change
                 AfterDamage(attackerClient, defenderClient, move, dealt);
             }
@@ -514,6 +518,7 @@ namespace Test
         {
             if (m == null) return;
             m.ConfuseTurns = 0; m.SubstituteHP = 0; m.ToxicCounter = 0; m.Protected = false; m.ProtectStreak = 0;
+            m.LockedMove = null;
         }
 
         // sleep / freeze / confusion / paralysis: false = the Pokemon loses its turn
@@ -542,6 +547,7 @@ namespace Test
                     if (Rng(c).Next(2) == 0)
                     {
                         int atk = ApplyStage(m.Atk, m.AtkStage), def = Math.Max(1, ApplyStage(m.Def, m.DefStage));
+                        if (HasItem(m, "Choice Band")) atk = atk * 3 / 2;
                         Emit(BattleEventType.ConfusionHit, c, text: "It hurt itself in its confusion!");
                         Hurt(c, ((2 * m.Level / 5 + 2) * 40 * atk / def) / 50 + 2, "");
                         return false;
@@ -592,7 +598,7 @@ namespace Test
             if (move.isConfuse && t.ConfuseTurns == 0)
             {
                 if (Has(t, "Own Tempo")) { ShowAbility(d); Say(d, $"{t.Name}'s Own Tempo prevents confusion!"); }
-                else { t.ConfuseTurns = Rng(a).Next(2, 6); Say(d, $"{t.Name} became confused!"); }
+                else { t.ConfuseTurns = Rng(a).Next(2, 6); Say(d, $"{t.Name} became confused!"); CureBerry(d); }
             }
 
             string s = move.isBurn ? "Burn" : move.isPoison ? "Poison" : move.isParalyze ? "Paralyze" : move.isFreeze ? "Freeze" : move.isSleep ? "Sleep" : "";
@@ -641,6 +647,7 @@ namespace Test
                 ShowAbility(d);
                 Inflict(source, s, false, d, announceFail: false);
             }
+            CureBerry(d);
         }
 
         // moves that replace the normal pipeline; true = handled
@@ -664,6 +671,7 @@ namespace Test
                     if (AbilityPreventsStatus(m, "Sleep")) { ShowAbility(a); Say(a, "But it failed!"); return true; }
                     m.Status = "Sleep"; m.SleepTurns = 3; m.IsBurned = false; m.BadlyPoisoned = false;
                     Apply(a, m.MaxHP, $"{m.Name} slept and became healthy!");
+                    CureBerry(a);
                     return true;
                 case "substitute":
                     int cost = m.MaxHP / 4;
@@ -682,6 +690,9 @@ namespace Test
                     m.ProtectStreak++;
                     m.Protected = true;
                     Say(a, $"{m.Name} protected itself!");
+                    return true;
+                case "recycle":
+                    Recycle(a);
                     return true;
                 case "roar" or "whirlwind":
                     DragOut(a, d, field, move);
@@ -755,6 +766,7 @@ namespace Test
             try { ExecuteMovePipeline(foe, switcher, field); }
             finally { move.Power = power; }
             UpdateFaintState(switcher);
+            CheckBerries(foe);
             return true;
         }
 
@@ -764,9 +776,11 @@ namespace Test
             foreach (var c in SpeedOrder(p1, p2))
             {
                 EndOfTurnHealing(c);     // Rain Dish, Shed Skin
-                StatusDamage(c);         // TODO: Leftovers
+                EndOfTurnItems(c);
+                StatusDamage(c);
                 EndOfTurnBoosts(c);      // Speed Boost, Truant
             }
+            foreach (var c in SpeedOrder(p1, p2)) CheckBerries(c);
             RefreshForecast();
         }
 
@@ -944,6 +958,7 @@ namespace Test
             if (physical)
             {
                 if (Has(attacker, "Huge Power") || Has(attacker, "Pure Power")) attackStat *= 2;
+                if (HasItem(attacker, "Choice Band")) attackStat = attackStat * 3 / 2;
                 if (Has(attacker, "Hustle")) attackStat = attackStat * 3 / 2;
                 if (Has(attacker, "Guts") && statused) attackStat = attackStat * 3 / 2;
                 if (Has(defender, "Marvel Scale") && (!string.IsNullOrEmpty(defender.Status) || defender.IsBurned))

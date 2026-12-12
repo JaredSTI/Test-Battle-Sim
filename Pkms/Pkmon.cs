@@ -39,6 +39,10 @@ namespace Test.Pkms
         public bool Protected { get; set; }
         public int ProtectStreak { get; set; }   // Protect / Detect successes in a row
         public List<Move> Moves { get; set; }
+        public string Item { get; set; } = "";
+        public Move? LockedMove { get; set; }   // Choice Band
+        public string UsedItem { get; set; } = "";   // Recycle
+        public bool ItemKnockedOff { get; set; }
 
         // ---- ability / on-field state (managed by BattleEngine) ----
         public string BaseAbility { get; set; }   // restored on leaving the field (Trace)

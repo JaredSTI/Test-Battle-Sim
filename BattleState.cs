@@ -29,6 +29,7 @@ namespace Test
         public List<string> MoveTypes { get; set; } = new();   // move types in the same slot order: the buttons are colored by these
         public List<int> PP { get; set; } = new();         // PP left, same slot order
         public List<int> MaxPP { get; set; } = new();
+        public int LockedSlot { get; set; } = -1;
         // add status / stat stages here later; the send/receive code doesn't change
 
         public static MonView From(Pkmon m) => new()
@@ -46,6 +47,7 @@ namespace Test
             MoveTypes = m.Moves?.Select(x => x.Type ?? "").ToList() ?? new List<string>(),
             PP = m.Moves?.Select(x => x.CurrentPP).ToList() ?? new List<int>(),
             MaxPP = m.Moves?.Select(x => x.PP).ToList() ?? new List<int>(),
+            LockedSlot = m.LockedMove == null ? -1 : m.Moves?.IndexOf(m.LockedMove) ?? -1,
         };
 
         // ---- PP on the move buttons ----
@@ -54,8 +56,10 @@ namespace Test
         public static void SetPP(Button b, MonView mon, int slot)
         {
             bool has = slot < mon.PP.Count && slot < mon.MaxPP.Count;
-            bool allEmpty = mon.PP.All(p => p <= 0);   // then every button stays clickable (Struggle)
-            b.Tag = has ? new PPInfo($"{mon.PP[slot]}/{mon.MaxPP[slot]}", mon.PP[slot] > 0 || allEmpty) : null;
+            int locked = mon.LockedSlot;
+            bool struggle = locked >= 0 ? mon.PP[locked] <= 0 : mon.PP.All(p => p <= 0);   // then every button stays clickable
+            b.Tag = has ? new PPInfo($"{mon.PP[slot]}/{mon.MaxPP[slot]}",
+                struggle || (mon.PP[slot] > 0 && (locked < 0 || slot == locked))) : null;
             b.Invalidate();
         }
 
@@ -151,7 +155,7 @@ namespace Test
     }
 
     // Things the engine reports so the windows can animate them, in the order they happened.
-    public enum BattleEventType { SwitchIn, SwitchOut, MoveUsed, Damage, Faint, Burn, Poison, Paralyze, Sleep, Effectiveness, Weather, StatChange, Freeze, Confused, ConfusionHit, Ability }
+    public enum BattleEventType { SwitchIn, SwitchOut, MoveUsed, Damage, Faint, Burn, Poison, Paralyze, Sleep, Effectiveness, Weather, StatChange, Freeze, Confused, ConfusionHit, Ability, Item }
 
     public class BattleEvent
     {

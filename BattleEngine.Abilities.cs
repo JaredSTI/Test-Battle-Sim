@@ -11,7 +11,6 @@ namespace Test
     // No effect in a Gen III single battle (or in this game), so nothing to run:
     //   Illuminate, Pickup, Run Away, Stench  - only matter outside battle / against wild Pokémon
     //   Lightning Rod                         - only redirects moves in double battles
-    //   Sticky Hold                           - protects a held item (there are no items yet)
     public partial class BattleEngine
     {
         static PlyerClient[] sides = Array.Empty<PlyerClient>();   // the two players of the running battle
@@ -179,7 +178,11 @@ namespace Test
 
         static string StatusNoun(string status) => status switch
         {
-            "Poison" => "poisoning", "Paralyze" => "paralysis", "Sleep" => "sleep", "Burn" => "burns", _ => "freezing"
+            "Poison" => "poisoning",
+            "Paralyze" => "paralysis",
+            "Sleep" => "sleep",
+            "Burn" => "burns",
+            _ => "freezing"
         };
 
         // deltas are in StatTable order: Atk, Def, SpA, SpD, Speed, Evasion, Accuracy
@@ -356,9 +359,19 @@ namespace Test
         // ---- flinching (what Inner Focus protects against) ----
         static readonly Dictionary<string, int> FlinchChance = new()
         {
-            ["bite"] = 30, ["headbutt"] = 30, ["rockslide"] = 30, ["stomp"] = 30, ["astonish"] = 30, ["needlearm"] = 30,
-            ["rollingkick"] = 30, ["snore"] = 30, ["skyattack"] = 30, ["twister"] = 20, ["extrasensory"] = 10,
-            ["boneclub"] = 10, ["hyperfang"] = 10,
+            ["bite"] = 30,
+            ["headbutt"] = 30,
+            ["rockslide"] = 30,
+            ["stomp"] = 30,
+            ["astonish"] = 30,
+            ["needlearm"] = 30,
+            ["rollingkick"] = 30,
+            ["snore"] = 30,
+            ["skyattack"] = 30,
+            ["twister"] = 20,
+            ["extrasensory"] = 10,
+            ["boneclub"] = 10,
+            ["hyperfang"] = 10,
         };
 
         static void TryFlinch(PlyerClient a, PlyerClient d, Move move)

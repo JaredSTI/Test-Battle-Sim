@@ -134,6 +134,10 @@ namespace Test.Animation
             RegisterMove(MoveAnimKind.OnSelf, "confused.gif", "Status:Confused", size: 150, durationMs: 1500, y: -30, sprite: SpriteMoveKind.Hop, spriteDistance: 8, sound: "confused.wav");
             RegisterMove(MoveAnimKind.OnSelf, "fist.png", "Status:ConfusionHit", size: 64, durationMs: 400, sprite: SpriteMoveKind.Shake, spriteDistance: 8);
 
+            RegisterMove(MoveAnimKind.OnSelf, "berry.png", "Item:Eat", size: 70, durationMs: 700, sprite: SpriteMoveKind.Hop, spriteDistance: 10);
+            RegisterMove(MoveAnimKind.OnSelf, "leftovers.png", "Item:Leftovers", size: 70, durationMs: 800, y: -30, sound: "recover.wav");
+            RegisterMove(MoveAnimKind.Arc, "knockeditem.png", "Item:KnockOff", size: 56, durationMs: 600, arcHeight: 60, sound: "hit.mp3");
+
 
             // RegisterMove(MoveAnimKind.SkyDrop, "skyup.png", "Sky Attack", size: 90, durationMs: 1100, impact: "skydown.png", impactSize: 140);
             // RegisterMove(MoveAnimKind.Aimed, "horn.png", "Horn Attack", size: 80, durationMs: 500);
