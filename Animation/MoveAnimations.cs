@@ -119,7 +119,7 @@ namespace Test.Animation
             RegisterMove(MoveAnimKind.Quake, "", "Earthquake", durationMs: 3000, sound: "quake.mp3");
             RegisterMove(MoveAnimKind.OnSelf, "spotlight.png", "Recover", size: 400, durationMs: 1200, sound: "recover.wav");
             RegisterMove(MoveAnimKind.Arc, "poison.png", "Toxic", size: 64, arcHeight: 90);
-            RegisterMove(MoveAnimKind.OnTarget, "whitebeam.gif", "Bullshit", size: 700, durationMs: 1500, sound: "blast.mp3");
+            //RegisterMove(MoveAnimKind.OnTarget, "whitebeam.gif", "Bullshit", size: 700, durationMs: 1500, sound: "blast.mp3");
             RegisterMove(MoveAnimKind.OnTarget, "explosion.gif", "Explosion", size: 100, sound: "explosion.mp3");
             RegisterMove(MoveAnimKind.OnTarget, "fist.png", "Mach Punch", size: 64, durationMs: 100, sprite: SpriteMoveKind.Lunge, spriteDistance: 500, sound: "hit.mp3");
             RegisterMove(MoveAnimKind.Explode, "", "Self-Destruct", size: 300, durationMs: 200);
