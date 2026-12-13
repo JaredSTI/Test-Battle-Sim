@@ -514,6 +514,37 @@ namespace Test.Animation
         }
 
 
+        public static readonly Point OwnSpikesPos = new(158, 322);
+        public static readonly Point EnemySpikesPos = new(640, 178);
+        public static readonly Size SpikesSize = new(110, 45);
+
+        private static Image? spikesImage;
+
+        public static SeeThroughPictureBox CreateSpikes(Control arena, bool own)
+        {
+            var box = new SeeThroughPictureBox
+            {
+                Enabled = false,
+                Visible = false,
+                SizeMode = PictureBoxSizeMode.Zoom,
+                Bounds = new Rectangle(own ? OwnSpikesPos : EnemySpikesPos, SpikesSize)
+            };
+            arena.Controls.Add(box);
+            box.SendToBack();
+            return box;
+        }
+
+        public static void SetSpikes(PictureBox box, int layers)
+        {
+            if (layers > 0 && spikesImage == null)
+            {
+                string path = Path.Combine(AppContext.BaseDirectory, "Sprites", "field", "spikes.png");
+                if (File.Exists(path)) spikesImage = Image.FromFile(path);
+            }
+            box.Image = spikesImage;
+            box.Visible = layers > 0 && spikesImage != null;
+        }
+
         // The battlefield nested like this so transparent sprites don't draw nigga boxes
 
         static readonly string[] BattlefieldExtensions = { ".png", ".jpg", ".jpeg", ".gif", ".bmp" };

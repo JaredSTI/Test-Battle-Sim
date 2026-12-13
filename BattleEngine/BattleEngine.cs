@@ -120,6 +120,8 @@ namespace Test
         public static void BattleStart(PlyerClient p1, PlyerClient p2, Field currentField)
         {
             pendingEvents.Clear();
+            turnQueue.Clear();
+            TurnPaused = false;
             if (p1?.currentMon == null || p2?.currentMon == null) return;
 
             sides = new[] { p1, p2 };
@@ -158,7 +160,13 @@ namespace Test
             sides = new[] { p1, p2 };
             battleField = currentField;
             foreach (var c in sides)
-                if (c.currentMon != null) c.currentMon.JustSwitched = c.currentMon.MovedThisTurn = c.currentMon.Flinched = false;
+            {
+                if (c.currentMon == null) continue;
+                c.currentMon.JustSwitched = c.currentMon.MovedThisTurn = c.currentMon.Flinched = false;
+                c.currentMon.PhysicalTaken = c.currentMon.SpecialTaken = 0;
+                c.currentMon.Protected = c.currentMon.V.Enduring = c.currentMon.V.MagicCoat = c.currentMon.V.Snatch = false;
+                ForceBide(c);
+            }
 
             // 1. Pre-Turn Phase: switches, faster client first (random on speed tie)
             PlyerClient pursued = null;
@@ -168,20 +176,36 @@ namespace Test
                 if (Pursue(client, foe, currentField)) pursued = foe;
                 if (!switchIn(client)) continue;   // illegal slot / fainted target: switch is ignored
                 EntryHazards(client);
+                if (client.currentMon.IsFainted) continue;
                 AbilityCheck(client, foe, currentField);   // e.g., Intimidate, Drizzle
             }
+            if (IsBattleOver(p1, p2, out _)) return;
 
             // 2. Execution phase: priority, then speed (after switches), then random
             var order = GetTurnOrder(p1, p2).Where(IsMoveAction).ToList();
-            foreach (var attacker in order)
+            lastMover = order.LastOrDefault();   // Protect / Detect fail for whoever acts last
+            turnQueue.Clear();
+            foreach (var c in order)
+                if (c != pursued) turnQueue.Enqueue(c);
+            TurnPaused = true;
+            ResumeTurn(p1, p2, currentField);
+        }
+
+        static readonly Queue<PlyerClient> turnQueue = new();
+        public static bool TurnPaused { get; private set; }
+
+        // Runs what is left of the turn; stops early while a Baton Pass is waiting for its replacement
+        public static void ResumeTurn(PlyerClient p1, PlyerClient p2, Field currentField)
+        {
+            while (turnQueue.Count > 0)
             {
-                lastMover = order[order.Count - 1];   // Protect / Detect fail for whoever acts last
+                var attacker = turnQueue.Dequeue();
                 var defender = Opponent(attacker, p1, p2);
 
                 // Gen III: if a client fainted earlier this turn, it gets no move
                 // and a faint on the other side means this move simply never happens.
                 // JustSwitched here = dragged in by Roar / Whirlwind, so it has no move of its own this turn
-                if (attacker == pursued || !CanAct(attacker) || !CanAct(defender) || attacker.currentMon.JustSwitched) continue;
+                if (!CanAct(attacker) || !CanAct(defender) || attacker.currentMon.JustSwitched) continue;
 
                 attacker.currentMon.MovedThisTurn = true;
                 ExecuteMovePipeline(attacker, defender, currentField);
@@ -190,11 +214,13 @@ namespace Test
                 UpdateFaintState(p2);
 
                 // Last Pokemon down: the battle ends right now, no end-of-turn effects.
-                if (IsBattleOver(p1, p2, out _)) return;
+                if (IsBattleOver(p1, p2, out _)) { TurnPaused = false; return; }
                 foreach (var c in SpeedOrder(p1, p2)) CheckBerries(c);
+                if (p1.BatonPassing || p2.BatonPassing) return;
             }
 
             // 3. End-of-Turn Phase (Weather, Leftovers, Burn/Poison damage)
+            TurnPaused = false;
             ResolveEndOfTurnEffects(p1, p2, currentField);
             UpdateFaintState(p1);
             UpdateFaintState(p2);
@@ -277,19 +303,63 @@ namespace Test
 
         private static void ExecuteMovePipeline(PlyerClient attackerClient, PlyerClient defenderClient, Field currentField)
         {
+            var user = attackerClient.currentMon;
+            var target = defenderClient.currentMon;
+            var encore = user?.V.Encore;
+            if (encore != null && encore.CurrentPP > 0 && attackerClient.currentMove?.Name != "Struggle")
+                attackerClient.currentMove = encore;
+
+            var chosen = attackerClient.currentMove;
+            int basePower = chosen?.Power ?? 0;
+            bool targetAlive = target != null && !target.IsFainted;
+            try { RunMove(attackerClient, defenderClient, currentField); }
+            finally { if (chosen != null) chosen.Power = basePower; }   // undo PreparePower
+            if (targetAlive && user != null && chosen != null) AfterFaintEffects(attackerClient, user, target!, chosen);
+        }
+
+        private static void RunMove(PlyerClient attackerClient, PlyerClient defenderClient, Field currentField)
+        {
             var attacker = attackerClient.currentMon;
             var defender = defenderClient.currentMon;
             var move = attackerClient.currentMove;
             if (attacker == null || defender == null || move == null) return;
 
+            attacker.V.DestinyBond = attacker.V.Grudge = false;
+
             bool canMove = TryMove(attackerClient, move);
+            if (canMove && attacker.BideTurns == 0 && Restriction(attacker, defender, move) is { } reason) { Say(attackerClient, reason); canMove = false; }
             // Protect's streak ends when anything else happens: another move, or a lost turn
-            if (!canMove || Key(move) is not ("protect" or "detect")) attacker.ProtectStreak = 0;
-            if (!canMove) return;
+            if (!canMove || Key(move) is not ("protect" or "detect" or "endure")) attacker.ProtectStreak = 0;
+            if (!canMove) { attacker.BideTurns = 0; return; }   // a lost turn also ends Bide
 
             // PP is only spent when the move is actually used (misses and failures count, lost turns don't)
-            if (move.CurrentPP > 0) move.CurrentPP--;
+            bool storing = Key(move) == "bide" && attacker.BideTurns > 0;   // Bide only costs PP when it starts
+            if (!storing && move.CurrentPP > 0) move.CurrentPP--;
             if (HasItem(attacker, "Choice Band") && Key(move) != "struggle") attacker.LockedMove = move;
+            attacker.V.LastMove = move;
+
+            UseMove(attackerClient, defenderClient, currentField, move, storing);
+        }
+
+        private static void UseMove(PlyerClient attackerClient, PlyerClient defenderClient, Field currentField, Move move, bool storing)
+        {
+            var attacker = attackerClient.currentMon;
+            var defender = defenderClient.currentMon;
+            var types = (defender.Type1, defender.Type2);
+            bool exposed = defender.V.Identified && move.Type is "Normal" or "Fighting" && HasType(defender, "Ghost");
+            if (exposed)
+            {
+                if (defender.Type1 == "Ghost") defender.Type1 = "";
+                if (defender.Type2 == "Ghost") defender.Type2 = "";
+            }
+            try { ResolveMove(attackerClient, defenderClient, currentField, move, storing); }
+            finally { if (exposed) (defender.Type1, defender.Type2) = types; }
+        }
+
+        private static void ResolveMove(PlyerClient attackerClient, PlyerClient defenderClient, Field currentField, Move move, bool storing)
+        {
+            var attacker = attackerClient.currentMon;
+            var defender = defenderClient.currentMon;
 
             Emit(BattleEventType.MoveUsed, attackerClient, text: $"{attacker.Name} used {move.Name}!", move: move.Name);
 
@@ -301,11 +371,15 @@ namespace Test
                 return;
             }
 
+            PreparePower(attackerClient, defenderClient, move);
+            if (sides.Any(c => CanAct(c) && ((c.currentMon.V.MudSport && move.Type == "Electric") || (c.currentMon.V.WaterSport && move.Type == "Fire"))))
+                move.Power /= 2;
+
             bool targetsFoe = move.Power > 0 || move.hasStatusEffect || move.OppStages.Any(d => d != 0)
-                              || Key(move) is "roar" or "whirlwind" or "trick" || IsOneHitKO(move);
+                              || Key(move) is "roar" or "whirlwind" or "trick" || IsOneHitKO(move) || FoeUtility.Contains(Key(move));
 
             // Pressure: a move aimed at it costs one extra PP
-            if (targetsFoe && Has(defender, "Pressure") && move.CurrentPP > 0) move.CurrentPP--;
+            if (targetsFoe && Has(defender, "Pressure") && !storing && move.CurrentPP > 0) move.CurrentPP--;
 
             // Weather moves (Rain Dance, Sunny Day, Sandstorm, Hail): replace the weather, which then lasts until replaced again
             string? moveWeather = WeatherFromMove(move.Name);
@@ -315,6 +389,8 @@ namespace Test
                     Emit(BattleEventType.MoveUsed, attackerClient, text: "But it failed!");   // that weather is already active
                 return;
             }
+
+            if (Intercepted(attackerClient, defenderClient, currentField, move)) return;
 
             if (UniqueMove(attackerClient, defenderClient, currentField, move)) return;
 
@@ -332,6 +408,10 @@ namespace Test
                 return;
             }
 
+            // fixed damage, Counter, Bide, Present's heal, Stockpile (BattleEngine.SMoves.cs)
+            if (SpecialMove(attackerClient, defenderClient, move)) return;
+            if (UtilityMove(attackerClient, defenderClient, currentField, move)) return;
+
             // Status moves that only change stats (Swords Dance, Growl, ...) have nothing else to do
             if (move.Power <= 0)
             {
@@ -348,11 +428,18 @@ namespace Test
             {
                 var rng = attackerClient.Rng ?? Random.Shared;
                 int eff = GetTypeEffectiveness(move.Type, defender.Type1, defender.Type2);
-                bool crit = rng.Next(16) == 0;                      // Gen 3 standard 1/16 crit rate
+                bool spitUp = Key(move) == "spitup";                // Gen III: no crit and no random roll
+                bool crit = !spitUp && rng.Next(attacker.V.FocusEnergy ? 4 : 16) == 0;
                 if (crit && eff != 0 && (Has(defender, "Battle Armor") || Has(defender, "Shell Armor")))
                 {
                     crit = false;
                     ShowAbility(defenderClient);
+                }
+                if (eff != 0 && Key(move) == "brickbreak" && (defenderClient.ReflectUp || defenderClient.LightScreenUp))
+                {
+                    defenderClient.ReflectUp = defenderClient.LightScreenUp = false;
+                    defenderClient.ReflectTurns = defenderClient.LightScreenTurns = 0;
+                    Say(defenderClient, "The barrier was shattered!");
                 }
                 var ctx = new DamageContext
                 {
@@ -367,8 +454,9 @@ namespace Test
                     ChargeActive = attackerClient.ChargeActive,
                     IsSelfDestructLike = IsSelfDestructLike(move),
                     Rng = rng,
-                    FixedRoll = attackerClient.FixedRoll
+                    FixedRoll = spitUp ? 100 : attackerClient.FixedRoll
                 };
+                if (spitUp) attacker.StockpileCount = 0;
 
                 int damage = CalculateDamage(attacker, defender, move, ctx);
                 if (damage > 0) AnnounceDamageAbilities(attackerClient, defenderClient, move, ctx);
@@ -379,10 +467,12 @@ namespace Test
                     defender.SubstituteHP = Math.Max(0, defender.SubstituteHP - damage);
                     Say(defenderClient, defender.SubstituteHP > 0 ? "The substitute took the hit!" : $"{defender.Name}'s substitute faded!");
                 }
-                else defender.CurrentHP = Math.Max(0, defender.CurrentHP - damage);
+                else defender.CurrentHP = Math.Max(0, defender.CurrentHP - Endured(defenderClient, damage));
+                if (move.Type == "Electric") attackerClient.ChargeActive = false;
 
                 // "heavy" = took a quarter of its max HP or more in one hit (picks the big impact animation)
                 int dealt = hpBefore - defender.CurrentHP;
+                if (dealt > 0 && !subHit) RecordDamage(defender, move, dealt);
                 bool superEffective = eff >= 20;
                 if (dealt > 0) Emit(BattleEventType.Damage, defenderClient, dealt, heavy: superEffective || dealt * 2 >= defender.MaxHP);
 
@@ -400,6 +490,12 @@ namespace Test
                     TryStatus(attackerClient, defenderClient, move);
                     TryFlinch(attackerClient, defenderClient, move);
                 }
+                if (eff != 0 && Key(move) == "rapidspin" && attackerClient.SpikeLayers > 0)
+                {
+                    attackerClient.SpikeLayers = 0;
+                    Emit(BattleEventType.Hazard, attackerClient, 0, $"{attacker.Name} blew away the spikes!");
+                }
+                if (Key(move) == "rapidspin" && eff != 0) attacker.V.Seeded = false;
                 if (dealt > 0 && !subHit) ItemMoves(attackerClient, defenderClient, move);
                 if (dealt > 0 && !subHit) OnHitAbilities(attackerClient, defenderClient, move);   // contact, Color Change
                 AfterDamage(attackerClient, defenderClient, move, dealt);
@@ -519,6 +615,8 @@ namespace Test
             if (m == null) return;
             m.ConfuseTurns = 0; m.SubstituteHP = 0; m.ToxicCounter = 0; m.Protected = false; m.ProtectStreak = 0;
             m.LockedMove = null;
+            m.BideTurns = m.BideDamage = m.StockpileCount = 0;
+            m.V = new MonState();
         }
 
         // sleep / freeze / confusion / paralysis: false = the Pokemon loses its turn
@@ -570,10 +668,10 @@ namespace Test
         // Accuracy 0 (NULL in the database) = never misses
         static bool Hits(PlyerClient a, PlyerClient d, Move move)
         {
-            if (move.Accuracy <= 0) return true;
+            if (move.Accuracy <= 0 || a.currentMon.V.LockOnTurns > 0) return true;
             var user = a.currentMon;
             var target = d.currentMon;
-            int s = Math.Clamp(user.AccuracyStage - target.EvasionStage, -6, 6);
+            int s = Math.Clamp(user.AccuracyStage - (target.V.Identified ? 0 : target.EvasionStage), -6, 6);
             double mult = s >= 0 ? (3.0 + s) / 3 : 3.0 / (3 - s);
             if (Has(user, "Compound Eyes")) mult *= 1.3;
             if (Has(user, "Hustle") && IsPhysical(move.Type)) mult *= 0.8;
@@ -593,6 +691,11 @@ namespace Test
             bool pure = move.Power <= 0;
             if (t.IsFainted || t.SubstituteHP > 0) { if (pure && move.hasStatusEffect) Say(a, "But it failed!"); return; }
             if (!move.hasStatusEffect) return;
+            if (d.SafeguardTurns > 0)
+            {
+                if (pure) Say(d, $"{t.Name} is protected by Safeguard!");
+                return;
+            }
             if (!pure && (Has(t, "Shield Dust") || Rng(a).Next(100) >= move.StatusEffectChance * SereneGrace(a))) return;
 
             if (move.isConfuse && t.ConfuseTurns == 0)
@@ -618,6 +721,7 @@ namespace Test
         {
             var t = d.currentMon;
             if (!CanTakeStatus(t, s)) { if (announceFail) Say(source, "But it failed!"); return; }
+            if (source != d && d.SafeguardTurns > 0) { if (announceFail) Say(d, $"{t.Name} is protected by Safeguard!"); return; }
             if (AbilityPreventsStatus(t, s))
             {
                 ShowAbility(d);
@@ -679,7 +783,7 @@ namespace Test
                     m.SubstituteHP = cost;
                     Hurt(a, cost, $"{m.Name} made a substitute!");
                     return true;
-                case "protect" or "detect":
+                case "protect" or "detect" or "endure":
                     // Gen III: each use in a row halves the success chance (100%, 50%, 25%, then 12.5%)
                     if (a == lastMover || Rng(a).Next(1 << Math.Min(m.ProtectStreak, 3)) != 0)
                     {
@@ -688,8 +792,14 @@ namespace Test
                         return true;
                     }
                     m.ProtectStreak++;
-                    m.Protected = true;
-                    Say(a, $"{m.Name} protected itself!");
+                    if (k == "endure") m.V.Enduring = true;
+                    else m.Protected = true;
+                    Say(a, k == "endure" ? $"{m.Name} braced itself!" : $"{m.Name} protected itself!");
+                    return true;
+                case "spikes":
+                    if (d.SpikeLayers >= 3) { Say(a, "But it failed!"); return true; }
+                    d.SpikeLayers++;
+                    Emit(BattleEventType.Hazard, d, d.SpikeLayers, $"Spikes were scattered around the feet of {d.currentMon.Name}'s team!");
                     return true;
                 case "recycle":
                     Recycle(a);
@@ -777,6 +887,7 @@ namespace Test
             {
                 EndOfTurnHealing(c);     // Rain Dish, Shed Skin
                 EndOfTurnItems(c);
+                UtilityEndOfTurn(c);
                 StatusDamage(c);
                 EndOfTurnBoosts(c);      // Speed Boost, Truant
             }
@@ -788,7 +899,13 @@ namespace Test
 
         private static void EntryHazards(PlyerClient client)
         {
-            // TODO: Spikes damage on switch-in
+            var mon = client.currentMon;
+            if (mon == null || mon.IsFainted || client.SpikeLayers <= 0) return;
+            if (HasType(mon, "Flying") || Has(mon, "Levitate")) return;
+
+            int divisor = client.SpikeLayers switch { 1 => 8, 2 => 6, _ => 4 };
+            Hurt(client, mon.MaxHP / divisor, $"{mon.Name} was hurt by the spikes!", source: "Spikes");
+            UpdateFaintState(client);
         }
 
         public static void PreSwitch(PlyerClient p1, PlyerClient p2, Field currentField)
@@ -878,6 +995,11 @@ namespace Test
             var incoming = party[slot];
             if (incoming == null || incoming.IsFainted || incoming == client.currentMon) return false;
 
+            var passer = client.BatonPassing ? client.currentMon : null;
+            var passed = passer?.V;
+            var stages = passer == null ? null : StatTable.Select(s => s.Get(passer)).ToArray();
+            int confusion = passer?.ConfuseTurns ?? 0, substitute = passer?.SubstituteHP ?? 0;
+
             // a fainted Pokemon already left the field (its Faint event played), so only recall a live one
             if (client.currentMon != null && !client.currentMon.IsFainted)
             {
@@ -891,6 +1013,14 @@ namespace Test
             client.currentMon = incoming;
             client.currentMonFainted = false;
             EnterField(incoming);
+            if (passed != null)
+            {
+                for (int i = 0; i < StatTable.Length; i++) StatTable[i].Set(incoming, stages![i]);
+                incoming.ConfuseTurns = confusion;
+                incoming.SubstituteHP = substitute;
+                incoming.V = passed.Passed();
+                client.BatonPassing = false;
+            }
             Emit(BattleEventType.SwitchIn, client, text: $"{incoming.Name} was sent out!");
             //client.switchInPosition = new Point(100, 100); // TODO: Set actual position
             return true;
@@ -903,13 +1033,14 @@ namespace Test
         {
             if (!switchIn(client)) return false;
             EntryHazards(client);
+            if (client.currentMon.IsFainted) return true;
             AbilityCheck(client, foe, currentField);
             return true;
         }
 
         /// <summary>A client whose active Pokemon fainted but who still has Pokemon left, so a replacement is owed.</summary>
         public static bool NeedsReplacement(PlyerClient c) =>
-            c != null && c.currentMonFainted && !c.teamFainted;
+            c != null && (c.currentMonFainted || c.BatonPassing) && !c.teamFainted;
 
         public static void switchOut(Field currentField)
         {

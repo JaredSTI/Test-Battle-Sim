@@ -55,6 +55,16 @@ namespace Test.Pkms
         public bool Attracted { get; set; }       // Cute Charm
         public string AnnouncedWeather { get; set; }   // stops Swift Swim etc. popping up twice
 
+        // ---- special damage moves (BattleEngine.SMoves) ----
+        public int? Happiness { get; set; }    // 0-255; null = whatever makes Return / Frustration strongest
+        public int PhysicalTaken { get; set; }   // this turn, for Counter
+        public int SpecialTaken { get; set; }    // this turn, for Mirror Coat
+        public int BideTurns { get; set; }
+        public int BideDamage { get; set; }
+        public int StockpileCount { get; set; }
+
+        public MonState V { get; set; } = new();
+
         public bool IsFainted => CurrentHP <= 0;
 
         public Pkmon(string name, int hp, int atk, int def, int spd, List<Move> moves)
@@ -68,5 +78,27 @@ namespace Test.Pkms
             Speed = spd;
             Moves = moves;
         }
+    }
+
+    // State that is lost when a Pokemon leaves the field
+    public class MonState
+    {
+        public Move? LastMove, Disabled, Encore;
+        public int DisableTurns, EncoreTurns, TauntTurns, ChargeTurns, LockOnTurns, PerishCount, SpriteId;
+        public bool Tormented, Imprison, Seeded, Nightmare, Trapped, Ingrain, FocusEnergy, Identified,
+                    DestinyBond, Grudge, Enduring, MagicCoat, Snatch, MudSport, WaterSport;
+        public string LastHitType = "";
+        public Action? Restore;
+
+        // what Baton Pass hands to the next Pokemon
+        public MonState Passed() => new()
+        {
+            Seeded = Seeded,
+            Trapped = Trapped,
+            Ingrain = Ingrain,
+            FocusEnergy = FocusEnergy,
+            PerishCount = PerishCount,
+            LockOnTurns = LockOnTurns,
+        };
     }
 }

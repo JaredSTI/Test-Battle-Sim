@@ -81,11 +81,17 @@ namespace Test
                 m.Type1 = m.BaseType1 ?? m.Type1;
                 m.Type2 = m.BaseType2 ?? m.Type2;
                 m.Attracted = false;
+                m.V.Restore?.Invoke();
+                m.V.Restore = null;
             }
             c.FlashFireActive = c.ChargeActive = false;
             // infatuation ends when the one it was aimed at leaves
             foreach (var other in sides)
-                if (other != c && other.currentMon != null) other.currentMon.Attracted = false;
+                if (other != c && other.currentMon != null)
+                {
+                    other.currentMon.Attracted = false;
+                    if (!c.BatonPassing) other.currentMon.V.Trapped = false;
+                }
         }
 
         static void NaturalCure(PlyerClient c)
@@ -156,6 +162,7 @@ namespace Test
             if (!CanAct(who) || !CanAct(foe)) return false;
             var me = who.currentMon;
             var other = foe.currentMon;
+            if (me.V.Trapped || me.V.Ingrain) { Say(who, $"{me.Name} can't escape!"); return true; }
             bool trapped = Has(other, "Shadow Tag")
                 || (Has(other, "Arena Trap") && !HasType(me, "Flying") && !Has(me, "Levitate"))
                 || (Has(other, "Magnet Pull") && HasType(me, "Steel"));
@@ -191,6 +198,11 @@ namespace Test
             var m = target.currentMon;
             bool all = Has(m, "Clear Body") || Has(m, "White Smoke");
             var result = (int[])deltas.Clone();
+            if (target.MistTurns > 0 && result.Any(x => x < 0))
+            {
+                Say(target, $"{m.Name} is protected by the mist!");
+                return result.Select(x => Math.Max(0, x)).ToArray();
+            }
             bool blocked = false;
             for (int i = 0; i < result.Length; i++)
             {
@@ -388,6 +400,7 @@ namespace Test
         {
             var t = d.currentMon;
             if (Key(move) == "roar" && BlockedByAbility(a, d, move)) return;
+            if (t.V.Ingrain) { Say(d, $"{t.Name} is anchored by its roots!"); return; }
             if (Has(t, "Suction Cups")) { ShowAbility(d); Say(d, $"{t.Name} anchors itself with Suction Cups!"); return; }
 
             var party = d.currentTeam?.party;
@@ -400,6 +413,8 @@ namespace Test
             d.TargetIndex = reserves[Rng(a).Next(reserves.Count)];
             if (!switchIn(d)) return;
             Say(d, $"{d.currentMon.Name} was dragged out!");
+            EntryHazards(d);
+            if (d.currentMon.IsFainted) return;
             AbilityCheck(d, a, field);
         }
 
@@ -413,11 +428,11 @@ namespace Test
 
             int eff = GetTypeEffectiveness(move.Type, t.Type1, t.Type2);
             if (eff == 0) { Say(d, $"It doesn't affect {t.Name}..."); return; }
-            if (move.Type == "Ground" && Has(t, "Levitate")) { ShowAbility(d); Say(d, $"{t.Name} makes Ground moves miss with Levitate!"); return; }
+            if (move.Type == "Ground" && Has(t, "Levitate")) { ShowAbility(d); Say(d, $"It doesn't affect {t.Name}..."); return; }
             if (Has(t, "Wonder Guard") && eff <= 10) { ShowAbility(d); Say(d, $"Wonder Guard protected {t.Name}!"); return; }
-            if (Has(t, "Sturdy")) { ShowAbility(d); Say(d, $"{t.Name} was protected by Sturdy!"); return; }
+            if (Has(t, "Sturdy")) { ShowAbility(d); Say(d, $"{t.Name} Sturdy!"); return; }
             if (user.Level < t.Level) { Say(a, "But it failed!"); return; }
-            if (Rng(a).Next(100) >= 30 + user.Level - t.Level)
+            if (user.V.LockOnTurns == 0 && Rng(a).Next(100) >= 30 + user.Level - t.Level)
             {
                 MarkMissed();
                 Say(a, $"{user.Name}'s attack missed!");
@@ -425,9 +440,9 @@ namespace Test
             }
 
             if (t.SubstituteHP > 0) { t.SubstituteHP = 0; Say(d, $"{t.Name}'s substitute faded!"); return; }
-            int dealt = t.CurrentHP;
-            t.CurrentHP = 0;
-            Emit(BattleEventType.Damage, d, dealt, text: "It's a one-hit KO!", heavy: true);
+            int dealt = Endured(d, t.CurrentHP);
+            t.CurrentHP -= dealt;
+            Emit(BattleEventType.Damage, d, dealt, text: "OHKO!", heavy: true);
         }
 
         // the last "used X!" event plays its miss animation

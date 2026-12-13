@@ -124,11 +124,13 @@ namespace Test.Animation
             RegisterMove(MoveAnimKind.OnTarget, "fist.png", "Mach Punch", size: 64, durationMs: 100, sprite: SpriteMoveKind.Lunge, spriteDistance: 500, sound: "hit.mp3");
             RegisterMove(MoveAnimKind.Explode, "", "Self-Destruct", size: 300, durationMs: 200);
             RegisterMove(MoveAnimKind.Explode, "", "Explosion", size: 300, durationMs: 200);
+            RegisterMove(MoveAnimKind.Barrage, "spikes.png", "Spikes", size: 40, count: 3, distance: 80, durationMs: 450);
             // ---- status conditions (same options as moves). A missing picture still shakes the sprite. ----
             RegisterMove(MoveAnimKind.OnSelf, "overheat.gif", "Status:Burn", size: 100, durationMs: 600, sprite: SpriteMoveKind.Shake);
             RegisterMove(MoveAnimKind.OnSelf, "poison.png", "Status:Poison", size: 80, durationMs: 600, sprite: SpriteMoveKind.Shake);
             RegisterMove(MoveAnimKind.OnSelf, "poison.png", "Status:PoisonHit", size: 60, durationMs: 350, sprite: SpriteMoveKind.Shake, spriteDistance: 6, y: -20);
             RegisterMove(MoveAnimKind.OnSelf, "lightning.png", "Status:Paralyze", size: 120, durationMs: 600, sprite: SpriteMoveKind.Shake);
+            RegisterMove(MoveAnimKind.OnSelf, "spikes.png", "Status:SpikesHit", size: 50, durationMs: 350, sprite: SpriteMoveKind.Shake, spriteDistance: 6, y: 30);
             RegisterMove(MoveAnimKind.OnSelf, "sleep.png", "Status:Sleep", size: 80, durationMs: 800);
             RegisterMove(MoveAnimKind.OnSelf, "freeze.png", "Status:Freeze", size: 140, durationMs: 700, sprite: SpriteMoveKind.Shake);
             RegisterMove(MoveAnimKind.OnSelf, "confused.gif", "Status:Confused", size: 150, durationMs: 1500, y: -30, sprite: SpriteMoveKind.Hop, spriteDistance: 8, sound: "confused.wav");

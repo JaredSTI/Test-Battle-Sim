@@ -63,6 +63,7 @@ namespace Test
             try
             {
                 var rows = LoadMoveRows();
+                BattleEngine.MovePool = rows.Values.Select(r => r.ToMove()).ToList();
                 return TryBuild(sets, name => rows[name].ToMove(), out team);
             }
             catch (Exception) { team = null; return false; }
@@ -99,6 +100,9 @@ namespace Test
 
                 var moves = s.Moves.Where(m => !string.IsNullOrWhiteSpace(m))
                                    .Select(m => makeMove(m.Trim())).ToList();
+
+                foreach (var mv in moves.Where(x => string.Equals(x.Name, "Hidden Power", StringComparison.OrdinalIgnoreCase)))
+                    (mv.Type, mv.Power) = IvEditor.HiddenPower(iv);
 
                 string name = string.IsNullOrWhiteSpace(s.Nickname) ? s.Species.Trim() : s.Nickname.Trim();
 

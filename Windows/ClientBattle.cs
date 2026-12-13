@@ -29,6 +29,8 @@ namespace Test.Windows
             this.session = session;
             Text = $"{session.LocalName} vs {session.RemoteName}";
             Animations.SetBattlefield(bgBattlefield, weatherBox, null);   // layers
+            ownSpikes = Animations.CreateSpikes(picOwnSprite.Parent!, own: true);
+            enemySpikes = Animations.CreateSpikes(picOwnSprite.Parent!, own: false);
 
             // no grey square
             picOwnSprite.BackColor = picEnemySprite.BackColor = Color.Transparent;
@@ -139,6 +141,7 @@ namespace Test.Windows
 
         // ======== Battle view ========
         readonly SemaphoreSlim animLock = new(1, 1);   // one state / animation sequence at a time
+        SeeThroughPictureBox ownSpikes = null!, enemySpikes = null!;
 
         // Shows one side. own = true: this window's player (back sprite, left); false: the opponent (front sprite, right).
         void ShowSide(bool own, MonView m)
@@ -251,6 +254,12 @@ namespace Test.Windows
                         await Animations.ItemAsync(box, ev.Source, own);
                         break;
 
+                    case BattleEventType.Hazard:
+                        Log(ev.Text);
+                        Animations.SetSpikes(own ? ownSpikes : enemySpikes, ev.Amount);
+                        await Task.Delay(500);
+                        break;
+
                     case BattleEventType.Faint:
                         Log(ev.Text);
                         await Animations.FaintAsync(box);
@@ -294,6 +303,8 @@ namespace Test.Windows
                 await PlayEvents(st.Events, asHost);
                 SyncParty(asHost ? st.HostParty : st.ClientParty);
                 Animations.SetWeather(weatherBox, st.Weather);   // final state wins, in case an event was missed
+                Animations.SetSpikes(ownSpikes, asHost ? st.HostSpikes : st.ClientSpikes);
+                Animations.SetSpikes(enemySpikes, asHost ? st.ClientSpikes : st.HostSpikes);
                 if (st.Battlefield.Length > 0) Animations.SetBattlefield(bgBattlefield, weatherBox, st.Battlefield);
                 ApplyView(asHost ? st.Host : st.Client, asHost ? st.Client : st.Host);
                 if (st.Log.Length > 0) Log(st.Log);

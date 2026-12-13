@@ -42,6 +42,8 @@ namespace Test.Windows
 
             battlefield = Animations.PickRandomBattlefield();   // random background; the client gets the same one via the state
             Animations.SetBattlefield(bgBattlefield, weatherBox, battlefield);
+            ownSpikes = Animations.CreateSpikes(picOwnSprite.Parent!, own: true);
+            enemySpikes = Animations.CreateSpikes(picOwnSprite.Parent!, own: false);
 
             // no grey placeholder squares: the sprites appear when the engine sends each lead out
             picOwnSprite.BackColor = picEnemySprite.BackColor = Color.Transparent;
@@ -225,9 +227,12 @@ namespace Test.Windows
                 if (mon?.Moves == null || a.Slot < 0 || a.Slot >= mon.Moves.Count) return false;
                 var chosen = mon.Moves[a.Slot];
                 var locked = mon.LockedMove;
-                if (locked != null ? locked.CurrentPP <= 0 : mon.Moves.All(m => m.CurrentPP <= 0))
+                var rival = isHostPlayer ? Opponent : player;
+                if (rival == null) return false;
+                if (mon.BideTurns == 0 && !BattleEngine.HasUsableMove(who, rival))
                     who.currentMove = Struggle();             // nothing left: any button uses Struggle
                 else if (chosen.CurrentPP <= 0 || (locked != null && chosen != locked)) return false;
+                else if (mon.BideTurns == 0 && !BattleEngine.CanSelect(who, rival, chosen)) { Fire(PushState()); return true; }
                 else who.currentMove = chosen;
             }
             else if (a.Type == ActionType.Switch)
@@ -266,19 +271,31 @@ namespace Test.Windows
         // left there is nothing to choose, so it goes in at once; otherwise that player is asked (flags set).
         void RequireReplacements(PlyerClient opp)
         {
+            AutoReplace(opp);
+            while (BattleEngine.TurnPaused && !player.BatonPassing && !opp.BatonPassing)
+            {
+                BattleEngine.ResumeTurn(player, opp, field);
+                if (BattleEngine.IsBattleOver(player, opp, out _)) break;
+                AutoReplace(opp);
+            }
+            replaceHost = BattleEngine.NeedsReplacement(player);
+            replaceClient = BattleEngine.NeedsReplacement(opp);
+        }
+
+        void AutoReplace(PlyerClient opp)
+        {
+            if (BattleEngine.TurnPaused && !player.BatonPassing && !opp.BatonPassing) return;
             foreach (var c in new[] { player, opp })
             {
                 if (!BattleEngine.NeedsReplacement(c)) continue;
                 var party = c.currentTeam?.party ?? Array.Empty<Pkmon>();
-                var live = Enumerable.Range(0, party.Length).Where(i => party[i] != null && !party[i].IsFainted).ToList();
+                var live = Enumerable.Range(0, party.Length).Where(i => party[i] != null && !party[i].IsFainted && party[i] != c.currentMon).ToList();
                 if (live.Count == 1)
                 {
                     c.TargetIndex = live[0];
                     BattleEngine.ForcedSwitch(c, c == player ? opp : player, field);
                 }
             }
-            replaceHost = BattleEngine.NeedsReplacement(player);
-            replaceClient = BattleEngine.NeedsReplacement(opp);
         }
 
         // A player's replacement choice. Runs immediately; no moves from either side happen in between.
@@ -296,8 +313,14 @@ namespace Test.Windows
             who.TargetIndex = a.Slot;
             if (foe == null || !BattleEngine.ForcedSwitch(who, foe, field)) return false;
 
-            if (isHostPlayer) replaceHost = false; else replaceClient = false;
-            Fire(PushState());
+            var opp = isHostPlayer ? foe : who;
+            if (BattleEngine.TurnPaused) RequireReplacements(opp);
+            else
+            {
+                replaceHost = BattleEngine.NeedsReplacement(player);
+                replaceClient = BattleEngine.NeedsReplacement(opp);
+            }
+            Fire(PushState(EndIfOver(opp)));
             return true;
         }
 
@@ -309,19 +332,19 @@ namespace Test.Windows
             BattleEngine.ExecuteTurn(player, opp, field);
             hostActed = clientActed = false;
 
-            string log = "";
-            if (BattleEngine.IsBattleOver(player, opp, out var winner))
-            {
-                over = true;
-                log = winner == null ? "Battle over: draw."
-                    : winner == player ? "Battle over: the host wins!"
-                    : "Battle over: the client wins!";
-                Fire(SaveRecord(winner, opp));
-                BgPlayer.stopBG();
+            if (!BattleEngine.IsBattleOver(player, opp, out _)) RequireReplacements(opp);   // a faint ends the turn: replacement first, then a fresh turn
+            await PushState(EndIfOver(opp));   // updates both windows and unlocks their buttons
+        }
 
-            }
-            else RequireReplacements(opp);   // a faint ends the turn: replacement first, then a fresh turn
-            await PushState(log);            // updates both windows and unlocks their buttons
+        string EndIfOver(PlyerClient opp)
+        {
+            if (!BattleEngine.IsBattleOver(player, opp, out var winner)) return "";
+            over = true;
+            Fire(SaveRecord(winner, opp));
+            BgPlayer.stopBG();
+            return winner == null ? "Battle over: draw."
+                : winner == player ? "Battle over: the host wins!"
+                : "Battle over: the client wins!";
         }
 
         // Saves the finished battle. Score = Pokémon left standing, host - client.
@@ -352,6 +375,8 @@ namespace Test.Windows
                 Log = log,
                 Over = over,
                 Weather = field.isWeather ? field.Weather ?? "" : "",
+                HostSpikes = player.SpikeLayers,
+                ClientSpikes = other.SpikeLayers,
                 Battlefield = battlefield ?? "",
                 HostMustSwitch = replaceHost,
                 ClientMustSwitch = replaceClient,
@@ -368,6 +393,7 @@ namespace Test.Windows
 
         // ======== Battle view ========
         readonly SemaphoreSlim animLock = new(1, 1);   // one state / animation sequence at a time
+        SeeThroughPictureBox ownSpikes = null!, enemySpikes = null!;
 
         // Shows one side. own = true: this window's player (back sprite, left); false: the opponent (front sprite, right).
         void ShowSide(bool own, MonView m)
@@ -480,6 +506,12 @@ namespace Test.Windows
                         await Animations.ItemAsync(box, ev.Source, own);
                         break;
 
+                    case BattleEventType.Hazard:
+                        Log(ev.Text);
+                        Animations.SetSpikes(own ? ownSpikes : enemySpikes, ev.Amount);
+                        await Task.Delay(500);
+                        break;
+
                     case BattleEventType.Faint:
                         Log(ev.Text);
                         await Animations.FaintAsync(box);
@@ -508,6 +540,8 @@ namespace Test.Windows
             {
                 await PlayEvents(st.Events, asHost);
                 Animations.SetWeather(weatherBox, st.Weather);   // final state wins, in case an event was missed
+                Animations.SetSpikes(ownSpikes, asHost ? st.HostSpikes : st.ClientSpikes);
+                Animations.SetSpikes(enemySpikes, asHost ? st.ClientSpikes : st.HostSpikes);
                 if (st.Battlefield.Length > 0) Animations.SetBattlefield(bgBattlefield, weatherBox, st.Battlefield);
                 ApplyView(asHost ? st.Host : st.Client, asHost ? st.Client : st.Host);
                 if (st.Log.Length > 0) Log(st.Log);

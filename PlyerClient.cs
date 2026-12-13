@@ -24,6 +24,9 @@ namespace Test
         public bool IsCritical;
         public bool ReflectUp;        // on the defender's side
         public bool LightScreenUp;    // on the defender's side
+        public int SpikeLayers;       // spikes on this player's side (0-3)
+        public int ReflectTurns, LightScreenTurns, SafeguardTurns, MistTurns, WishTurns;
+        public bool BatonPassing;
         public bool IsDoubleBattle;
         public bool HitsMultipleTargets;   // spread move in doubles
         public string Weather = "";        // "Rain", "Sun", "" (Sandstorm/Hail don't boost damage)

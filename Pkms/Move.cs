@@ -48,6 +48,8 @@ namespace Test.Pkms
 
         public bool hasOtherSpecialEffect { get; set; }
 
+        public Move Copy() => (Move)MemberwiseClone();
+
         public Move(string Name, int Power, int Accuracy, string Type, int PP, string Category, int Priority, bool hasStatusEffect, int StatusEffectChance, bool isBurn, bool isPoison, bool isParalyze, bool isConfuse, bool isFreeze,
             bool isSleep, int AtkStage, int DefStage, int SpAStage, int SpDStage, int SpeedStage, int EvasionStage, bool hasOtherSpecialEffect)
         {

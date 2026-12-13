@@ -34,7 +34,7 @@ namespace Test
 
         public static MonView From(Pkmon m) => new()
         {
-            Id = m.id,
+            Id = m.V.SpriteId != 0 ? m.V.SpriteId : m.id,
             Name = m.Name,
             Level = m.Level,
             Type1 = m.Type1 ?? "",
@@ -47,7 +47,7 @@ namespace Test
             MoveTypes = m.Moves?.Select(x => x.Type ?? "").ToList() ?? new List<string>(),
             PP = m.Moves?.Select(x => x.CurrentPP).ToList() ?? new List<int>(),
             MaxPP = m.Moves?.Select(x => x.PP).ToList() ?? new List<int>(),
-            LockedSlot = m.LockedMove == null ? -1 : m.Moves?.IndexOf(m.LockedMove) ?? -1,
+            LockedSlot = (m.LockedMove ?? m.V.Encore) is { } only ? m.Moves?.IndexOf(only) ?? -1 : -1,
         };
 
         // ---- PP on the move buttons ----
@@ -155,7 +155,7 @@ namespace Test
     }
 
     // Things the engine reports so the windows can animate them, in the order they happened.
-    public enum BattleEventType { SwitchIn, SwitchOut, MoveUsed, Damage, Faint, Burn, Poison, Paralyze, Sleep, Effectiveness, Weather, StatChange, Freeze, Confused, ConfusionHit, Ability, Item }
+    public enum BattleEventType { SwitchIn, SwitchOut, MoveUsed, Damage, Faint, Burn, Poison, Paralyze, Sleep, Effectiveness, Weather, StatChange, Freeze, Confused, ConfusionHit, Ability, Item, Hazard }
 
     public class BattleEvent
     {
@@ -180,6 +180,8 @@ namespace Test
         public string Log { get; set; } = "";     // optional text for rtxtDialogue
         public bool Over { get; set; }            // battle finished: lock the buttons
         public string Weather { get; set; } = ""; // weather on the field right now ("" = clear); keeps the weather picture in sync
+        public int HostSpikes { get; set; }         // spike layers on the host's side
+        public int ClientSpikes { get; set; }       // spike layers on the client's side
         public string Battlefield { get; set; } = "";  // background file name from Sprites\battlefield, picked by the host so both windows match
         public bool HostMustSwitch { get; set; }    // the host's Pokémon fainted: only they act now, and only by choosing a replacement
         public bool ClientMustSwitch { get; set; }  // same for the client
